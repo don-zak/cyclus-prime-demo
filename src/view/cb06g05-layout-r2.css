@@ -1,0 +1,270 @@
+html[data-cyclus-g05-layout-r2="1"] nav.cyclus-hex-play-elements.cyclus-recovered-element-buttons {
+  position: fixed !important;
+  left: clamp(10px, 2.2vw, 22px) !important;
+  top: calc(50% + clamp(30px, 5.5vh, 46px)) !important;
+  right: auto !important;
+  bottom: auto !important;
+  transform: translateY(-50%) !important;
+  z-index: 70 !important;
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 10px !important;
+  width: auto !important;
+  height: auto !important;
+  max-height: 68vh !important;
+  overflow: visible !important;
+}
+
+html[data-cyclus-g05-layout-r2="1"] nav.cyclus-hex-play-elements.cyclus-recovered-element-buttons button.cyclus-recovered-element-btn {
+  margin: 0 !important;
+}
+
+html[data-cyclus-g05-layout-r2="1"] aside#hexPlayMinuteTips.cyclus-hex-play-minute-tips,
+html[data-cyclus-g05-layout-r2="1"] #hexPlayMinuteTips.cyclus-hex-play-minute-tips {
+  position: fixed !important;
+  left: auto !important;
+  right: clamp(14px, 2.2vw, 24px) !important;
+  top: auto !important;
+  bottom: clamp(24px, 4.8vh, 42px) !important;
+  transform: none !important;
+  z-index: 72 !important;
+  width: min(300px, 36vw) !important;
+  max-width: calc(100vw - 28px) !important;
+}
+
+html[data-cyclus-g05-layout-r2="1"] #hexPlayMinuteTips.cyclus-hex-play-minute-tips > * {
+  max-width: 100% !important;
+}
+
+@media (max-width: 900px) {
+  html[data-cyclus-g05-layout-r2="1"] aside#hexPlayMinuteTips.cyclus-hex-play-minute-tips,
+  html[data-cyclus-g05-layout-r2="1"] #hexPlayMinuteTips.cyclus-hex-play-minute-tips {
+    width: min(300px, calc(100vw - 28px)) !important;
+  }
+}
+
+html[data-cyclus-g05-layout-r2="1"] #hexPlayAdviceText {
+  font-weight: 700 !important;
+  color: #f7fff9 !important;
+  text-shadow: 0 0 8px rgba(215, 255, 232, 0.55), 0 0 16px rgba(215, 255, 232, 0.28) !important;
+}
+
+html[data-cyclus-g05-layout-r2="1"] .cyclus-hex-play-shape-stage {
+  transform: translateY(clamp(-58px, -6.8vh, -38px)) !important;
+}
+
+html[data-cyclus-g05-layout-r2="1"] .cyclus-hex-play-shape-stage .shape-surface[data-shape-family="star_cluster_family"] .star-core {
+  fill: rgba(255, 255, 255, 0.010) !important;
+  stroke: rgba(255, 255, 255, 0.055) !important;
+  opacity: 0.46 !important;
+  filter: none !important;
+}
+
+
+/* CB-06-G-06E final lab metal shape blend */
+/* CB-06-G-05S ? shape anchor canvas color unification */
+html[data-cyclus-g05-layout-r2="1"] {
+  --cyclus-g05s-surface-wash: color-mix(in srgb, var(--hex-play-tint, rgba(196, 204, 204, 0.18)) 5%, transparent);
+  --cyclus-g05s-center-wash: color-mix(in srgb, var(--hex-play-tint, rgba(196, 204, 204, 0.18)) 3%, transparent);
+  --cyclus-g05s-center-stroke: color-mix(in srgb, var(--hex-play-stroke, rgba(226, 232, 230, 0.34)) 20%, transparent);
+}
+
+html[data-cyclus-g05-layout-r2="1"] .cyclus-hex-play-shape-stage .shape-surface .surface-bg {
+  fill: var(--cyclus-g05s-surface-wash) !important;
+  stroke: var(--cyclus-g05s-center-stroke) !important;
+  opacity: 0.20 !important;
+  filter: none !important;
+}
+
+html[data-cyclus-g05-layout-r2="1"] .cyclus-hex-play-shape-stage .shape-surface .star-core,
+html[data-cyclus-g05-layout-r2="1"] .cyclus-hex-play-shape-stage .shape-surface[data-shape-family="star_cluster_family"] .star-core,
+html[data-cyclus-g05-layout-r2="1"] .cyclus-hex-play-shape-stage .shape-surface[data-shape-family="segmented_star_family"] .star-core {
+  fill: var(--cyclus-g05s-center-wash) !important;
+  stroke: var(--cyclus-g05s-center-stroke) !important;
+  opacity: 0.18 !important;
+  filter: none !important;
+}
+
+html[data-cyclus-g05-layout-r2="1"] .cyclus-hex-play-shape-stage .shape-surface[data-shape-family="segmented_star_family"] .star-core {
+  opacity: 0.18 !important;
+}
+
+
+/* CB-06-G-05S-E ? translate-only visual anchor balance */
+html[data-cyclus-g05-layout-r2="1"] .cyclus-hex-play-shape-stage .shape-surface[data-shape-family="star_cluster_family"] {
+  transform: translateY(-45px) !important;
+  transform-origin: center center !important;
+  transform-box: fill-box !important;
+}
+
+html[data-cyclus-g05-layout-r2="1"] .cyclus-hex-play-shape-stage .shape-surface[data-shape-family="segmented_star_family"] {
+  transform: translateY(-25px) !important;
+  transform-origin: center center !important;
+  transform-box: fill-box !important;
+}
+
+/* CB-06-G-05S-E3 ? per-shape star cluster visual anchor balance */
+html[data-cyclus-g05-layout-r2="1"] .cyclus-hex-play-shape-stage .shape-surface[data-shape-family="star_cluster_family"][data-shape="3"] {
+  transform: translateY(-15px) !important;
+}
+
+html[data-cyclus-g05-layout-r2="1"] .cyclus-hex-play-shape-stage .shape-surface[data-shape-family="star_cluster_family"][data-shape="4"] {
+  transform: translateY(-25px) !important;
+}
+
+
+
+/* CB-06-G-06 ? living control visual/audio state behavior */
+html[data-cyclus-g06-living-control="1"] {
+  --cyclus-g06-player-breath: 0;
+  --cyclus-g06-nyar-pressure: 0;
+  --cyclus-g06-seed-loss: 0;
+  --cyclus-g06-round-pulse: 0;
+}
+
+html[data-cyclus-g06-living-control="1"] .cyclus-control-floor-light {
+  transition: opacity 220ms ease, background 260ms ease, box-shadow 260ms ease, filter 260ms ease;
+  will-change: opacity, background, box-shadow, filter;
+}
+
+html[data-cyclus-g06-living-control="1"][data-cyclus-g06-control-state="player"] .cyclus-control-floor-light {
+  background:
+    radial-gradient(circle at 50% 52%, rgba(76, 175, 80, calc(0.16 + var(--cyclus-g06-player-breath) * 0.20)), transparent 62%),
+    radial-gradient(circle at 50% 50%, rgba(210, 255, 214, .055), transparent 74%);
+  box-shadow: 0 0 42px rgba(76, 175, 80, calc(0.10 + var(--cyclus-g06-player-breath) * 0.18));
+  filter: saturate(1.08) brightness(1.04);
+}
+
+html[data-cyclus-g06-living-control="1"][data-cyclus-g06-control-state="nyar"] .cyclus-control-floor-light,
+html[data-cyclus-g06-living-control="1"][data-cyclus-g06-control-state="pressure"] .cyclus-control-floor-light {
+  background:
+    radial-gradient(circle at 50% 52%, rgba(255, 76, 104, calc(0.10 + var(--cyclus-g06-nyar-pressure) * 0.24)), transparent 62%),
+    radial-gradient(circle at 50% 50%, rgba(20, 16, 18, calc(0.14 + var(--cyclus-g06-seed-loss) * 0.16)), transparent 78%);
+  box-shadow: 0 0 46px rgba(255, 74, 100, calc(0.08 + var(--cyclus-g06-nyar-pressure) * 0.20));
+  filter: saturate(1.12) contrast(1.08);
+}
+
+html[data-cyclus-g06-living-control="1"][data-cyclus-g06-control-state="round_end"] .cyclus-control-floor-light {
+  background:
+    radial-gradient(circle at 50% 52%, rgba(255, 232, 178, .26), transparent 60%),
+    radial-gradient(circle at 50% 50%, rgba(255, 255, 255, .07), transparent 76%);
+  box-shadow: 0 0 54px rgba(255, 232, 178, .20);
+  filter: brightness(1.10) saturate(1.10);
+}
+
+html[data-cyclus-g06-living-control="1"] .cyclus-hex-play-shape-stage .shape-surface {
+  transition: filter 220ms ease, opacity 220ms ease;
+}
+
+html[data-cyclus-g06-living-control="1"][data-cyclus-g06-control-state="player"] .cyclus-hex-play-shape-stage .shape-surface {
+  filter: saturate(1.06) brightness(1.025);
+}
+
+html[data-cyclus-g06-living-control="1"][data-cyclus-g06-control-state="nyar"] .cyclus-hex-play-shape-stage .shape-surface,
+html[data-cyclus-g06-living-control="1"][data-cyclus-g06-control-state="pressure"] .cyclus-hex-play-shape-stage .shape-surface {
+  filter: saturate(1.08) contrast(1.05);
+}
+
+html[data-cyclus-g06-living-control="1"][data-cyclus-g06-audio-state="muted"] .cyclus-control-floor-light {
+  filter: grayscale(.08) saturate(.92);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  html[data-cyclus-g06-living-control="1"][data-cyclus-g06-control-state="player"] .cyclus-control-floor-light {
+    animation: cyclus-g06-player-breath 2200ms ease-in-out infinite;
+  }
+
+  html[data-cyclus-g06-living-control="1"][data-cyclus-g06-control-state="nyar"] .cyclus-control-floor-light,
+  html[data-cyclus-g06-living-control="1"][data-cyclus-g06-control-state="pressure"] .cyclus-control-floor-light {
+    animation: cyclus-g06-nyar-pressure 1700ms ease-in-out infinite;
+  }
+
+  html[data-cyclus-g06-living-control="1"][data-cyclus-g06-control-state="round_end"] .cyclus-control-floor-light {
+    animation: cyclus-g06-round-pulse 760ms ease-out 2;
+  }
+}
+
+@keyframes cyclus-g06-player-breath {
+  0%, 100% { opacity: .56; }
+  50% { opacity: .76; }
+}
+
+@keyframes cyclus-g06-nyar-pressure {
+  0%, 100% { opacity: .50; }
+  50% { opacity: .72; }
+}
+
+@keyframes cyclus-g06-round-pulse {
+  0% { opacity: .54; }
+  45% { opacity: .88; }
+  100% { opacity: .58; }
+}
+
+/* CB-06-G-08A HUD opaque shields — keep advice text transparent */
+html[data-cyclus-g05-layout-r2="1"] .cyclus-hex-play-glass-card,
+html[data-cyclus-g05-layout-r2="1"] .cyclus-hex-play-time-card,
+html[data-cyclus-g05-layout-r2="1"] .cyclus-hex-play-inline-control,
+html[data-cyclus-g05-layout-r2="1"] .cyclus-hex-play-sound-icon-button,
+html[data-cyclus-g05-layout-r2="1"] .cyclus-hex-play-menu-button,
+html[data-cyclus-g05-layout-r2="1"] .cyclus-hex-play-menu-card {
+  background: linear-gradient(180deg, rgba(34, 39, 45, .97), rgba(20, 24, 30, .97)) !important;
+  background-blend-mode: normal !important;
+  backdrop-filter: none !important;
+  mix-blend-mode: normal !important;
+  isolation: isolate !important;
+}
+
+html[data-cyclus-g05-layout-r2="1"] nav.cyclus-hex-play-elements.cyclus-recovered-element-buttons {
+  background: linear-gradient(180deg, rgba(29, 34, 41, .975), rgba(18, 22, 29, .975)) !important;
+  border: 1px solid rgba(230, 240, 238, .14) !important;
+  box-shadow: 0 18px 44px rgba(0, 0, 0, .46) !important;
+  backdrop-filter: none !important;
+  mix-blend-mode: normal !important;
+  isolation: isolate !important;
+}
+
+html[data-cyclus-g05-layout-r2="1"] .cyclus-recovered-element-btn {
+  background: linear-gradient(180deg, rgba(38, 43, 53, .985), rgba(23, 27, 36, .985)) !important;
+  background-blend-mode: normal !important;
+  backdrop-filter: none !important;
+  mix-blend-mode: normal !important;
+  isolation: isolate !important;
+}
+
+html[data-cyclus-g05-layout-r2="1"] aside#hexPlayMinuteTips.cyclus-hex-play-minute-tips,
+html[data-cyclus-g05-layout-r2="1"] #hexPlayMinuteTips.cyclus-hex-play-minute-tips {
+  background: linear-gradient(180deg, rgba(33, 38, 45, .975), rgba(18, 22, 29, .975)) !important;
+  border: 1px solid rgba(230, 240, 238, .14) !important;
+  box-shadow: 0 18px 44px rgba(0, 0, 0, .42) !important;
+  backdrop-filter: none !important;
+  mix-blend-mode: normal !important;
+  isolation: isolate !important;
+}
+
+html[data-cyclus-g05-layout-r2="1"] .cyclus-hex-play-minute-tips-header {
+  display: flex !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  gap: 12px !important;
+}
+
+html[data-cyclus-g05-layout-r2="1"] .cyclus-hex-play-minute-tips-close {
+  width: 28px !important;
+  height: 28px !important;
+  border-radius: 999px !important;
+  border: 1px solid rgba(235, 245, 242, .18) !important;
+  background: rgba(12, 15, 20, .92) !important;
+  color: rgba(245, 250, 248, .92) !important;
+  font-size: 18px !important;
+  line-height: 1 !important;
+  cursor: pointer !important;
+  backdrop-filter: none !important;
+  mix-blend-mode: normal !important;
+}
+
+html[data-cyclus-g05-layout-r2="1"] #hexPlayAdviceText {
+  background: transparent !important;
+  backdrop-filter: none !important;
+}

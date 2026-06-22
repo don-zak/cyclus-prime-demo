@@ -1,0 +1,1270 @@
+root {
+  /* CB-06-G-06E chromium-lab-metal play canvas token contract */
+  --hex-play-base: #090d0f;
+  --hex-play-fill: rgba(184, 194, 194, .105);
+  --hex-play-stroke: rgba(226, 232, 230, .34);
+  --hex-play-tint: rgba(196, 204, 204, .18);
+  --cyclus-player-green: #4CAF50;
+  --cyclus-nyar-red: rgba(255, 88, 88, .92);
+}
+
+html,
+body {
+  width: 100%;
+  min-height: 100%;
+  margin: 0;
+  background: var(--hex-play-base);
+  color: #edf4f7;
+  font-family: Montserrat, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  overflow: hidden;
+}
+
+#hexPlayCanvasApp {
+  /* CB-06-G-06E final lab metal canvas blend */
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  background:
+    radial-gradient(circle at 50% 42%, rgba(196, 204, 204, 0.052), transparent 44%),
+    var(--hex-play-base);
+}
+
+.cyclus-hex-play-floor {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+}
+
+.cyclus-hex-play-floor-svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.cyclus-hex-play-cell {
+  fill: var(--hex-play-fill);
+  stroke: var(--hex-play-stroke);
+  stroke-width: .72;
+  vector-effect: non-scaling-stroke;
+}
+
+.cyclus-hex-play-hud-left,
+.cyclus-hex-play-hud-right {
+  position: fixed;
+  top: clamp(12px, 2vw, 24px);
+  z-index: 4;
+  pointer-events: none;
+}
+
+.cyclus-hex-play-hud-left {
+  left: clamp(12px, 2vw, 24px);
+  display: inline-flex;
+  gap: 10px;
+}
+
+.cyclus-hex-play-hud-right {
+  right: clamp(12px, 2vw, 24px);
+  display: grid;
+  justify-items: end;
+  gap: 8px;
+}
+
+.cyclus-hex-play-status-row {
+  display: inline-flex;
+  align-items: stretch;
+  gap: 10px;
+}
+
+.cyclus-hex-play-glass-card {
+  pointer-events: auto;
+  min-width: 82px;
+  min-height: 72px;
+  box-sizing: border-box;
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: 3px;
+  padding: 10px 12px;
+  border: 1px solid rgba(226, 232, 240, .13);
+  border-radius: 20px;
+  background:
+    linear-gradient(145deg, rgba(255,255,255,.095), rgba(255,255,255,.032)),
+    rgba(6, 9, 15, .40);
+  box-shadow:
+    0 20px 52px rgba(0, 0, 0, .36),
+    inset 0 1px 0 rgba(255,255,255,.08);
+  backdrop-filter: blur(16px);
+}
+
+.cyclus-hex-play-glass-card span {
+  color: rgba(237, 244, 247, .58);
+  font-size: 10px;
+  font-weight: 900;
+  letter-spacing: .12em;
+  text-transform: uppercase;
+}
+
+.cyclus-hex-play-glass-card strong {
+  color: #ffffff;
+  font-size: clamp(18px, 2.2vw, 24px);
+  line-height: 1;
+  letter-spacing: .04em;
+}
+
+.cyclus-hex-play-glass-card small {
+  max-width: 94px;
+  overflow: hidden;
+  color: rgba(237, 244, 247, .62);
+  font-size: 10px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cyclus-hex-play-player-score {
+  border-color: color-mix(in srgb, var(--cyclus-player-green) 40%, rgba(226, 232, 240, .12));
+  box-shadow:
+    0 20px 52px rgba(0, 0, 0, .36),
+    0 0 22px color-mix(in srgb, var(--cyclus-player-green) 12%, transparent),
+    inset 0 1px 0 rgba(255,255,255,.08);
+}
+
+.cyclus-hex-play-player-score strong {
+  color: #d9ffdd;
+}
+
+.cyclus-hex-play-nyar-score {
+  border-color: color-mix(in srgb, var(--cyclus-nyar-red) 38%, rgba(226, 232, 240, .12));
+  box-shadow:
+    0 20px 52px rgba(0, 0, 0, .36),
+    0 0 22px color-mix(in srgb, var(--cyclus-nyar-red) 12%, transparent),
+    inset 0 1px 0 rgba(255,255,255,.08);
+}
+
+.cyclus-hex-play-nyar-score strong {
+  color: rgba(255, 202, 202, .96);
+}
+
+.cyclus-hex-play-detail-card {
+  min-width: 118px;
+}
+
+.cyclus-hex-play-time-card {
+  min-width: 88px;
+}
+
+.cyclus-hex-play-menu-wrap {
+  position: relative;
+  pointer-events: auto;
+}
+
+.cyclus-hex-play-menu-button {
+  width: 56px;
+  height: 72px;
+  display: grid;
+  place-items: center;
+  border: 1px solid rgba(226, 232, 240, .13);
+  border-radius: 20px;
+  background:
+    linear-gradient(145deg, rgba(255,255,255,.095), rgba(255,255,255,.032)),
+    rgba(6, 9, 15, .42);
+  color: #ffffff;
+  box-shadow:
+    0 20px 52px rgba(0, 0, 0, .36),
+    inset 0 1px 0 rgba(255,255,255,.08);
+  font-size: 24px;
+  cursor: pointer;
+  backdrop-filter: blur(16px);
+}
+
+.cyclus-hex-play-menu-card {
+  position: absolute;
+  top: calc(100% + 10px);
+  inset-inline-end: 0;
+  width: 220px;
+  box-sizing: border-box;
+  display: grid;
+  gap: 8px;
+  padding: 12px;
+  border: 1px solid rgba(226, 232, 240, .13);
+  border-radius: 20px;
+  background:
+    linear-gradient(145deg, rgba(255,255,255,.095), rgba(255,255,255,.032)),
+    rgba(6, 9, 15, .74);
+  box-shadow:
+    0 24px 66px rgba(0, 0, 0, .42),
+    inset 0 1px 0 rgba(255,255,255,.08);
+  backdrop-filter: blur(18px);
+}
+
+.cyclus-hex-play-menu-card[hidden] {
+  display: none ;
+}
+
+.cyclus-hex-play-menu-card button {
+  min-height: 38px;
+  border: 1px solid rgba(226, 232, 240, .12);
+  border-radius: 14px;
+  background: rgba(255, 255, 255, .055);
+  color: #edf4f7;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 850;
+  cursor: pointer;
+}
+
+.cyclus-hex-play-advice {
+  pointer-events: none;
+  width: min(360px, calc(100vw - 24px));
+  margin: 0;
+  padding: 0 4px;
+  color: rgba(205, 245, 214, .82);
+  font-size: clamp(12px, 1.4vw, 14px);
+  line-height: 1.58;
+  text-align: end;
+  text-shadow:
+    0 2px 10px rgba(0, 0, 0, .72),
+    0 0 16px rgba(76, 175, 80, .10);
+}
+
+.cyclus-hex-play-elements {
+  position: fixed;
+  left: 50%;
+  bottom: clamp(16px, 4vh, 42px);
+  z-index: 4;
+  transform: translateX(-50%);
+  display: inline-flex;
+  gap: clamp(8px, 1.2vw, 13px);
+  max-width: calc(100vw - 22px);
+  box-sizing: border-box;
+  padding: 10px;
+  border: 1px solid rgba(226, 232, 240, .08);
+  border-radius: 24px;
+  background:
+    linear-gradient(180deg, rgba(255,255,255,.050), rgba(255,255,255,.016)),
+    rgba(5, 7, 12, .20);
+  box-shadow:
+    0 24px 66px rgba(0, 0, 0, .36),
+    inset 0 1px 0 rgba(255,255,255,.055);
+  backdrop-filter: blur(14px);
+  overflow-x: auto;
+}
+
+.cyclus-recovered-element-btn {
+  pointer-events: auto;
+  width: clamp(58px, 7vw, 76px);
+  height: clamp(58px, 7vw, 76px);
+  flex: 0 0 auto;
+  display: grid;
+  place-items: center;
+  gap: 3px;
+  border: 1px solid rgba(226, 232, 240, .12);
+  border-radius: 18px;
+  background:
+    radial-gradient(circle at 50% 18%, color-mix(in srgb, var(--elem-color) 26%, transparent), transparent 46%),
+    linear-gradient(180deg, rgba(255,255,255,.10), rgba(255,255,255,.028)),
+    rgba(10, 10, 26, .54);
+  box-shadow:
+    0 16px 30px rgba(0, 0, 0, .30),
+    0 0 18px color-mix(in srgb, var(--elem-color) 11%, transparent),
+    inset 0 1px 0 rgba(255,255,255,.10);
+  color: #ffffff;
+  cursor: pointer;
+  transition:
+    transform .18s ease,
+    border-color .18s ease,
+    box-shadow .18s ease,
+    background .18s ease;
+  animation: cyclusElementRise .32s ease both;
+}
+
+.cyclus-recovered-element-btn:hover,
+.cyclus-recovered-element-btn:focus,
+.cyclus-recovered-element-btn[data-active="true"] {
+  outline: none;
+  transform: translateY(-4px);
+  border-color: var(--elem-color);
+  box-shadow:
+    0 22px 40px rgba(0, 0, 0, .40),
+    0 0 28px color-mix(in srgb, var(--elem-color) 26%, transparent),
+    inset 0 1px 0 rgba(255,255,255,.14);
+}
+
+.cyclus-recovered-element-halo {
+  width: 34px;
+  height: 34px;
+  display: grid;
+  place-items: center;
+  border-radius: 12px;
+  border: 2px solid var(--elem-color);
+  background: color-mix(in srgb, var(--elem-color) 14%, transparent);
+  box-shadow:
+    0 0 12px color-mix(in srgb, var(--elem-color) 32%, transparent),
+    inset 0 0 10px color-mix(in srgb, var(--elem-color) 18%, transparent);
+}
+
+.cyclus-recovered-element-key {
+  font-weight: 900;
+  font-size: 14px;
+  line-height: 1;
+}
+
+.cyclus-recovered-element-name {
+  max-width: 100%;
+  overflow: hidden;
+  color: rgba(237, 244, 247, .70);
+  font-size: 9px;
+  font-weight: 800;
+  line-height: 1.05;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+@keyframes cyclusElementRise {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(.96);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.cyclus-hex-play-session-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 30;
+  display: grid;
+  place-items: center;
+  padding: 20px;
+  background: rgba(4, 6, 10, .44);
+  backdrop-filter: blur(10px);
+}
+
+.cyclus-hex-play-session-card {
+  width: min(420px, calc(100vw - 36px));
+  box-sizing: border-box;
+  padding: 24px;
+  border: 1px solid rgba(226, 232, 240, .14);
+  border-radius: 26px;
+  background:
+    linear-gradient(145deg, rgba(255,255,255,.10), rgba(255,255,255,.035)),
+    rgba(7, 10, 16, .78);
+  box-shadow:
+    0 28px 80px rgba(0, 0, 0, .50),
+    inset 0 1px 0 rgba(255,255,255,.08);
+  backdrop-filter: blur(18px);
+}
+
+.cyclus-hex-play-session-card h2 {
+  margin: 0 0 10px;
+  font-size: 28px;
+}
+
+.cyclus-hex-play-session-card p {
+  margin: 0;
+  color: rgba(237, 244, 247, .72);
+  line-height: 1.65;
+}
+
+.cyclus-hex-play-session-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 18px;
+}
+
+.cyclus-hex-play-session-button {
+  min-height: 40px;
+  padding: 0 14px;
+  border: 1px solid rgba(205, 245, 214, .28);
+  border-radius: 999px;
+  background:
+    linear-gradient(180deg, rgba(76, 175, 80, .22), rgba(76, 175, 80, .07)),
+    rgba(13, 18, 22, .82);
+  color: #ffffff;
+  font: inherit;
+  font-weight: 900;
+  cursor: pointer;
+}
+
+.cyclus-hex-play-session-button-muted {
+  border-color: rgba(226, 232, 240, .15);
+  background:
+    linear-gradient(180deg, rgba(255,255,255,.11), rgba(255,255,255,.035)),
+    rgba(18, 21, 31, .82);
+}
+
+@media (max-width: 760px) {
+  .cyclus-hex-play-hud-left,
+  .cyclus-hex-play-hud-right {
+    top: 10px;
+  }
+
+  .cyclus-hex-play-hud-left {
+    left: 10px;
+    gap: 7px;
+  }
+
+  .cyclus-hex-play-hud-right {
+    right: 10px;
+  }
+
+  .cyclus-hex-play-glass-card {
+    min-width: 70px;
+    min-height: 62px;
+    padding: 8px 9px;
+    border-radius: 17px;
+  }
+
+  .cyclus-hex-play-detail-card {
+    min-width: 92px;
+  }
+
+  .cyclus-hex-play-menu-button {
+    width: 46px;
+    height: 62px;
+    border-radius: 17px;
+  }
+
+  .cyclus-hex-play-advice {
+    width: min(280px, calc(100vw - 110px));
+    font-size: 11.5px;
+  }
+
+  .cyclus-recovered-element-name {
+    display: none;
+  }
+}
+
+@media (max-width: 480px) {
+  .cyclus-hex-play-hud-left {
+    flex-direction: column;
+  }
+
+  .cyclus-hex-play-status-row {
+    gap: 7px;
+  }
+
+  .cyclus-hex-play-detail-card {
+    display: none;
+  }
+
+  .cyclus-hex-play-advice {
+    width: min(220px, calc(100vw - 104px));
+  }
+}
+
+/* CB-05-C-05 original approved shape surface restoration */
+.cyclus-hex-play-shape-stage {
+  position: fixed;
+  inset: clamp(94px, 12vh, 132px) clamp(18px, 5vw, 96px) clamp(110px, 17vh, 154px);
+  z-index: 2;
+  display: grid;
+  place-items: center;
+  pointer-events: auto;
+}
+
+.cyclus-hex-play-shape-stage .shape-surface {
+  width: min(76vmin, 760px);
+  height: min(76vmin, 760px);
+  max-width: calc(100vw - 48px);
+  max-height: calc(100vh - 230px);
+  filter:
+    drop-shadow(0 28px 52px rgba(0, 0, 0, .46))
+    drop-shadow(0 0 24px color-mix(in srgb, var(--active-element-color, #4CAF50) 18%, transparent));
+}
+
+.cyclus-hex-play-shape-stage .surface-bg {
+  fill: rgba(255, 255, 255, .018);
+  stroke: rgba(255, 255, 255, .06);
+  stroke-width: 2;
+}
+
+.cyclus-hex-play-shape-stage .star-shell {
+  fill: color-mix(in srgb, var(--active-element-color, #4CAF50) 7%, transparent);
+  stroke: color-mix(in srgb, var(--active-element-color, #4CAF50) 58%, white);
+  stroke-width: 4.2;
+  stroke-linejoin: round;
+}
+
+.cyclus-hex-play-shape-stage .slot {
+  cursor: pointer;
+  fill: rgba(255, 255, 255, .026);
+  stroke: rgba(232, 238, 244, .50);
+  stroke-width: 3.45;
+  stroke-linejoin: round;
+  transition: fill .16s ease, stroke .16s ease, opacity .16s ease, filter .16s ease;
+}
+
+.cyclus-hex-play-shape-stage .slot:hover,
+.cyclus-hex-play-shape-stage .slot:focus {
+  outline: none;
+  fill: rgba(255, 255, 255, .13);
+  stroke: rgba(255, 255, 255, .92);
+}
+
+.cyclus-hex-play-shape-stage .slot[aria-selected="true"] {
+  fill: rgba(255, 255, 255, .13);
+  stroke: rgba(255, 255, 255, .92);
+  stroke-width: 3.6;
+  filter: drop-shadow(0 0 12px rgba(255, 255, 255, .36));
+}
+
+.cyclus-hex-play-shape-stage .slot[data-confirmed="true"] {
+  fill: color-mix(in srgb, var(--active-element-color, #4CAF50) 68%, transparent);
+  stroke: color-mix(in srgb, var(--active-element-color, #4CAF50) 86%, white);
+  stroke-width: 4.8;
+  filter: drop-shadow(0 0 20px var(--active-element-color, #4CAF50));
+}
+
+.cyclus-hex-play-shape-stage .shape-surface[data-shape-family="segmented_star_family"] .slot[data-kind="outward_lozenge"] {
+  fill: rgba(255, 255, 255, .025);
+  stroke: rgba(232, 238, 244, .34);
+  stroke-width: 1.8;
+}
+
+.cyclus-hex-play-shape-stage .shape-surface[data-shape-family="segmented_star_family"] .slot[data-kind="outward_lozenge"]:hover,
+.cyclus-hex-play-shape-stage .shape-surface[data-shape-family="segmented_star_family"] .slot[data-kind="outward_lozenge"]:focus {
+  fill: rgba(255, 255, 255, .13);
+  stroke: rgba(255, 255, 255, .92);
+}
+
+.cyclus-hex-play-shape-stage .shape-surface[data-shape-family="segmented_star_family"] .slot[data-kind="outward_lozenge"][aria-selected="true"] {
+  fill: rgba(255, 255, 255, .14);
+  stroke: rgba(255, 255, 255, .92);
+  stroke-width: 2.45;
+}
+
+.cyclus-hex-play-shape-stage .shape-surface[data-shape-family="segmented_star_family"] .slot[data-kind="outward_lozenge"][data-confirmed="true"] {
+  fill: color-mix(in srgb, var(--active-element-color, #4CAF50) 70%, transparent);
+  stroke: color-mix(in srgb, var(--active-element-color, #4CAF50) 88%, white);
+  stroke-width: 2.8;
+}
+
+.cyclus-hex-play-shape-stage .star-core {
+  fill: rgba(6, 10, 14, .30);
+  stroke: rgba(255, 255, 255, .16);
+  stroke-width: 2.5;
+  pointer-events: none;
+}
+
+.cyclus-hex-play-shape-stage .partition-line {
+  stroke: rgba(255, 255, 255, .24);
+  stroke-width: 2.35;
+  stroke-linecap: round;
+  pointer-events: none;
+}
+
+@media (max-width: 760px) {
+  .cyclus-hex-play-shape-stage {
+    inset: 128px 10px 104px;
+  }
+
+  .cyclus-hex-play-shape-stage .shape-surface {
+    width: min(86vmin, 620px);
+    height: min(86vmin, 620px);
+    max-height: calc(100vh - 250px);
+  }
+}
+
+
+/* CB-05-C-06 final play-law integration: larger original shapes, provisional target, sound/pause, and control effects */
+.cyclus-hex-play-shape-stage {
+  inset: clamp(76px, 9vh, 108px) clamp(10px, 3vw, 54px) clamp(94px, 14vh, 132px);
+}
+
+.cyclus-hex-play-shape-stage .shape-surface {
+  width: min(92vmin, 940px);
+  height: min(92vmin, 940px);
+  max-width: calc(100vw - 28px);
+  max-height: calc(100vh - 184px);
+}
+
+.cyclus-hex-play-shape-stage .slot[aria-selected="true"] {
+  fill: rgba(255, 255, 255, .13);
+  stroke: rgba(255, 255, 255, .86);
+  stroke-width: 3.6;
+  filter: drop-shadow(0 0 12px rgba(255, 255, 255, .36));
+}
+
+.cyclus-hex-play-shape-stage .slot[data-confirmed="true"] {
+  fill: color-mix(in srgb, var(--active-element-color, #4CAF50) 54%, transparent);
+  stroke: color-mix(in srgb, var(--active-element-color, #4CAF50) 78%, white);
+  stroke-width: 4.1;
+  filter: drop-shadow(0 0 18px var(--active-element-color, #4CAF50));
+}
+
+.cyclus-hex-play-shape-stage .shape-surface[data-shape-family="segmented_star_family"] .slot[data-kind="outward_lozenge"][aria-selected="true"] {
+  fill: rgba(255, 255, 255, .12);
+  stroke: rgba(255, 255, 255, .82);
+  stroke-width: 2.25;
+}
+
+.cyclus-hex-play-shape-stage .shape-surface[data-shape-family="segmented_star_family"] .slot[data-kind="outward_lozenge"][data-confirmed="true"] {
+  fill: color-mix(in srgb, var(--active-element-color, #4CAF50) 52%, transparent);
+  stroke: color-mix(in srgb, var(--active-element-color, #4CAF50) 76%, white);
+  stroke-width: 2.45;
+}
+
+.cyclus-control-grass,
+.cyclus-control-leak,
+.cyclus-control-dark,
+.cyclus-control-cracks {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  border-radius: inherit;
+  transition: opacity .35s ease;
+}
+
+.cyclus-control-grass {
+  background:
+    radial-gradient(circle at 50% 50%, rgba(76, 175, 80, .38), transparent 64%);
+  mix-blend-mode: screen;
+  opacity: 0;
+}
+
+.cyclus-control-leak {
+  background:
+    radial-gradient(circle at 50% 50%, rgba(255, 214, 70, .28), transparent 58%);
+  mix-blend-mode: screen;
+  opacity: 0;
+}
+
+.cyclus-control-dark {
+  background:
+    radial-gradient(circle at 50% 50%, rgba(6, 9, 15, calc(var(--cyclus-nyar-control, 0) * .55)), transparent 66%);
+  opacity: 0;
+}
+
+.cyclus-control-cracks {
+  opacity: 0;
+  background:
+    linear-gradient(26deg, transparent 49.2%, rgba(0, 0, 0, .45) 49.7%, transparent 50.2%) 48% 44% / 160px 130px no-repeat,
+    linear-gradient(142deg, transparent 49.1%, rgba(0, 0, 0, .36) 49.8%, transparent 50.3%) 52% 52% / 200px 160px no-repeat,
+    linear-gradient(86deg, transparent 49.3%, rgba(255, 230, 128, .14) 49.7%, transparent 50.1%) 50% 48% / 150px 110px no-repeat;
+  filter: blur(.1px);
+}
+
+.cyclus-hex-play-minute-tips {
+  position: fixed;
+  left: clamp(12px, 2vw, 24px);
+  bottom: clamp(102px, 16vh, 146px);
+  z-index: 5;
+  width: min(320px, calc(100vw - 28px));
+  box-sizing: border-box;
+  padding: 13px 15px;
+  border: 1px solid rgba(226, 232, 240, .12);
+  border-radius: 20px;
+  background:
+    linear-gradient(145deg, rgba(255,255,255,.08), rgba(255,255,255,.028)),
+    rgba(6, 9, 15, .46);
+  color: rgba(237, 244, 247, .78);
+  box-shadow: 0 20px 52px rgba(0, 0, 0, .34), inset 0 1px 0 rgba(255,255,255,.07);
+  backdrop-filter: blur(16px);
+}
+
+.cyclus-hex-play-minute-tips[hidden] {
+  display: none ;
+}
+
+.cyclus-hex-play-minute-tips strong {
+  display: block;
+  margin: 0 0 5px;
+  color: #ffffff;
+  font-size: 13px;
+}
+
+.cyclus-hex-play-minute-tips p {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.55;
+}
+
+@media (max-width: 760px) {
+  .cyclus-hex-play-shape-stage {
+    inset: 100px 6px 96px;
+  }
+
+  .cyclus-hex-play-shape-stage .shape-surface {
+    width: min(96vmin, 700px);
+    height: min(96vmin, 700px);
+    max-height: calc(100vh - 210px);
+  }
+
+  .cyclus-hex-play-minute-tips {
+    bottom: 94px;
+    width: min(270px, calc(100vw - 24px));
+    padding: 11px 12px;
+  }
+}
+
+/* CB-05-C-06-R1 visual stabilization: visible controls, stronger original shape scale, isolated activation color */
+.cyclus-hex-play-inline-control {
+  pointer-events: auto;
+  min-width: 78px;
+  height: 72px;
+  padding: 0 10px;
+  border: 1px solid rgba(226, 232, 240, .13);
+  border-radius: 20px;
+  background:
+    linear-gradient(145deg, rgba(255,255,255,.095), rgba(255,255,255,.032)),
+    rgba(6, 9, 15, .42);
+  color: #ffffff;
+  box-shadow:
+    0 20px 52px rgba(0, 0, 0, .34),
+    inset 0 1px 0 rgba(255,255,255,.08);
+  font: inherit;
+  font-size: 11px;
+  font-weight: 900;
+  cursor: pointer;
+  backdrop-filter: blur(16px);
+}
+
+.cyclus-hex-play-shape-stage .shape-surface-content {
+  transform-box: fill-box;
+  transform-origin: 500px 500px;
+}
+
+.cyclus-hex-play-shape-stage .slot[data-nyar-confirmed="true"] {
+  fill: color-mix(in srgb, var(--nyar-element-color, #ff5c76) 40%, transparent);
+  stroke: color-mix(in srgb, var(--nyar-element-color, #ff5c76) 76%, white);
+  stroke-width: 3.2;
+  filter: drop-shadow(0 0 14px var(--nyar-element-color, #ff5c76));
+}
+
+.cyclus-hex-play-shape-stage .slot[data-confirmed="true"][data-nyar-confirmed="true"] {
+  stroke-width: 5;
+}
+
+@media (max-width: 900px) {
+  .cyclus-hex-play-inline-control {
+    min-width: 58px;
+    height: 62px;
+    font-size: 10px;
+  }
+}
+
+
+/* CB-05-C-06-R2 runtime stabilization: visible original shapes, neutral inactive slots, locked exchange feedback */
+.cyclus-hex-play-shape-stage {
+  inset: clamp(58px, 7vh, 92px) clamp(4px, 1.5vw, 28px) clamp(78px, 11vh, 118px);
+}
+
+.cyclus-hex-play-shape-stage .shape-surface {
+  width: min(104vmin, 1120px);
+  height: min(104vmin, 1120px);
+  max-width: calc(100vw - 8px);
+  max-height: calc(100vh - 138px);
+}
+
+.cyclus-hex-play-shape-stage .surface-bg {
+  fill: rgba(255, 255, 255, .012);
+  stroke: rgba(255, 255, 255, .035);
+}
+
+.cyclus-hex-play-shape-stage .star-shell {
+  fill: rgba(255, 255, 255, .018);
+  stroke: rgba(232, 238, 244, .34);
+  stroke-width: 3.2;
+}
+
+.cyclus-hex-play-shape-stage .slot {
+  fill: rgba(255, 255, 255, .026);
+  stroke: rgba(232, 238, 244, .50);
+  stroke-width: 3.45;
+}
+
+.cyclus-hex-play-shape-stage .slot:hover,
+.cyclus-hex-play-shape-stage .slot:focus,
+.cyclus-hex-play-shape-stage .slot[aria-selected="true"] {
+  fill: rgba(255, 255, 255, .13) ;
+  stroke: rgba(255, 255, 255, .92) ;
+  filter: drop-shadow(0 0 13px rgba(255, 255, 255, .42)) ;
+}
+
+.cyclus-hex-play-shape-stage .slot[data-confirmed="true"] {
+  fill: color-mix(in srgb, var(--active-element-color, #4CAF50) 68%, transparent) ;
+  stroke: color-mix(in srgb, var(--active-element-color, #4CAF50) 86%, white) ;
+  stroke-width: 4.8 ;
+  filter: drop-shadow(0 0 20px var(--active-element-color, #4CAF50)) ;
+}
+
+.cyclus-hex-play-shape-stage .slot[data-nyar-confirmed="true"] {
+  fill: color-mix(in srgb, var(--nyar-element-color, #ff5c76) 58%, transparent) ;
+  stroke: color-mix(in srgb, var(--nyar-element-color, #ff5c76) 82%, white) ;
+  stroke-width: 4.2 ;
+  filter: drop-shadow(0 0 18px var(--nyar-element-color, #ff5c76)) ;
+}
+
+.cyclus-hex-play-shape-stage .shape-surface[data-frozen="true"] .slot:not([data-confirmed="true"]):not([data-nyar-confirmed="true"]) {
+  cursor: wait;
+  opacity: .72;
+}
+
+.cyclus-hex-play-shape-stage .shape-surface[data-shape-family="segmented_star_family"] .slot[data-kind="outward_lozenge"] {
+  fill: rgba(255, 255, 255, .025) ;
+  stroke: rgba(232, 238, 244, .34) ;
+  stroke-width: 1.8;
+}
+
+.cyclus-hex-play-shape-stage .shape-surface[data-shape-family="segmented_star_family"] .slot[data-kind="outward_lozenge"][aria-selected="true"] {
+  fill: rgba(255, 255, 255, .14) ;
+  stroke: rgba(255, 255, 255, .92) ;
+  stroke-width: 2.45 ;
+}
+
+.cyclus-hex-play-shape-stage .shape-surface[data-shape-family="segmented_star_family"] .slot[data-kind="outward_lozenge"][data-confirmed="true"] {
+  fill: color-mix(in srgb, var(--active-element-color, #4CAF50) 70%, transparent) ;
+  stroke: color-mix(in srgb, var(--active-element-color, #4CAF50) 88%, white) ;
+  stroke-width: 2.8 ;
+}
+
+@media (max-width: 760px) {
+  .cyclus-hex-play-shape-stage {
+    inset: 92px 4px 88px;
+  }
+
+  .cyclus-hex-play-shape-stage .shape-surface {
+    width: min(110vmin, 760px);
+    height: min(110vmin, 760px);
+    max-height: calc(100vh - 178px);
+  }
+}
+
+
+/* CB-05-C-06-R3 working stabilization: separated shape host/effects and persistent slot colors */
+.cyclus-hex-play-shape-stage {
+  display: grid;
+  place-items: center;
+  overflow: visible;
+}
+
+.cyclus-hex-play-shape-surface-host {
+  position: relative;
+  z-index: 3;
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+.cyclus-hex-play-shape-surface-host .shape-surface {
+  pointer-events: auto;
+  width: min(118vmin, 1180px);
+  height: min(118vmin, 1180px);
+  max-width: calc(100vw - 16px);
+  max-height: calc(100vh - 132px);
+}
+
+.cyclus-control-grass,
+.cyclus-control-leak,
+.cyclus-control-dark,
+.cyclus-control-cracks {
+  z-index: 2;
+}
+
+.cyclus-hex-play-shape-stage .slot {
+  fill: rgba(255, 255, 255, .018) !important;
+  stroke: rgba(232, 238, 244, .42) !important;
+  stroke-width: 2.6 !important;
+}
+
+.cyclus-hex-play-shape-stage .slot[aria-selected="true"] {
+  fill: rgba(255, 255, 255, .13) !important;
+  stroke: rgba(255, 255, 255, .94) !important;
+  stroke-width: 3.4 !important;
+  filter: drop-shadow(0 0 14px rgba(255,255,255,.42)) !important;
+}
+
+.cyclus-hex-play-shape-stage .slot[data-player-activated="true"] {
+  fill: color-mix(in srgb, var(--slot-element-color, var(--active-element-color, #4CAF50)) 74%, transparent) !important;
+  stroke: color-mix(in srgb, var(--slot-element-color, var(--active-element-color, #4CAF50)) 88%, white) !important;
+  stroke-width: 4.3 !important;
+  filter: drop-shadow(0 0 18px var(--slot-element-color, var(--active-element-color, #4CAF50))) !important;
+}
+
+.cyclus-hex-play-shape-stage .slot[data-nyar-activated="true"] {
+  fill: color-mix(in srgb, var(--slot-nyar-color, var(--nyar-element-color, #ff5c76)) 46%, transparent) !important;
+  stroke: color-mix(in srgb, var(--slot-nyar-color, var(--nyar-element-color, #ff5c76)) 82%, white) !important;
+  stroke-width: 3.7 !important;
+  filter: drop-shadow(0 0 16px var(--slot-nyar-color, var(--nyar-element-color, #ff5c76))) !important;
+}
+
+.cyclus-hex-play-shape-stage .shape-surface[data-shape-family="segmented_star_family"] .slot[data-kind="outward_lozenge"] {
+  stroke-width: 1.65 !important;
+}
+
+.cyclus-hex-play-shape-stage .shape-surface[data-frozen="true"] .slot:not([data-player-activated="true"]):not([data-nyar-activated="true"]):not([aria-selected="true"]) {
+  opacity: .62;
+  cursor: wait;
+}
+
+@media (max-width: 760px) {
+  .cyclus-hex-play-shape-surface-host .shape-surface {
+    width: min(120vmin, 820px);
+    height: min(120vmin, 820px);
+    max-height: calc(100vh - 172px);
+  }
+}
+
+/* CB-05-C-06-R4 — Shape viewBox fit and center stabilization */
+[data-cyclus-r4-shape-fit-host="true"].cyclus-hex-play-shape-surface-host,
+.cyclus-hex-play-shape-surface-host[data-cyclus-r4-shape-fit-host="true"] {
+  position: absolute !important;
+  left: 50% !important;
+  top: 48% !important;
+  width: min(54vmin, 560px) !important;
+  height: min(54vmin, 560px) !important;
+  transform: translate(-50%, -50%) !important;
+  display: grid !important;
+  place-items: center !important;
+  overflow: visible !important;
+  pointer-events: auto !important;
+}
+
+.cyclus-hex-play-shape-stage {
+  position: fixed !important;
+  inset: clamp(80px, 10vh, 120px) clamp(20px, 4vw, 72px) clamp(120px, 18vh, 170px) !important;
+  display: block !important;
+  overflow: visible !important;
+  pointer-events: none !important;
+}
+
+.cyclus-hex-play-shape-stage .cyclus-hex-play-shape-surface-host {
+  pointer-events: auto !important;
+}
+
+svg[data-cyclus-r4-viewbox-fit="true"] {
+  max-width: 100% !important;
+  max-height: 100% !important;
+  overflow: visible !important;
+}
+
+@media (max-width: 760px) {
+  [data-cyclus-r4-shape-fit-host="true"].cyclus-hex-play-shape-surface-host,
+  .cyclus-hex-play-shape-surface-host[data-cyclus-r4-shape-fit-host="true"] {
+    width: min(68vmin, 420px) !important;
+    height: min(68vmin, 420px) !important;
+    top: 46% !important;
+  }
+}
+
+/* CB-06 full repair: native centered surface, speaker icon, final exit, living floor activation */
+.cyclus-control-floor-light {
+  position: fixed;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  opacity: 0;
+  background:
+    radial-gradient(circle at 50% 54%, rgba(76, 175, 80, calc(var(--cyclus-floor-player-light, 0) * .42)), transparent 36%),
+    radial-gradient(circle at 50% 54%, rgba(255, 216, 76, calc(var(--cyclus-floor-nyar-light, 0) * .34)), transparent 42%),
+    radial-gradient(circle at 50% 55%, rgba(28, 32, 38, calc(var(--cyclus-floor-seed-loss, 0) * .62)), transparent 58%);
+  mix-blend-mode: screen;
+  transition: opacity .42s ease, filter .42s ease;
+  filter: saturate(1.06) brightness(1.08);
+}
+
+.cyclus-control-floor-light::before,
+.cyclus-control-floor-light::after {
+  content: "";
+  position: absolute;
+  inset: 14% 8% 10%;
+  border-radius: 50%;
+  pointer-events: none;
+}
+
+.cyclus-control-floor-light::before {
+  background:
+    conic-gradient(from 90deg,
+      transparent 0deg,
+      rgba(76, 175, 80, calc(var(--cyclus-floor-player-light, 0) * .20)) 40deg,
+      transparent 84deg,
+      rgba(76, 175, 80, calc(var(--cyclus-floor-player-light, 0) * .16)) 152deg,
+      transparent 222deg,
+      rgba(76, 175, 80, calc(var(--cyclus-floor-player-light, 0) * .18)) 302deg,
+      transparent 360deg);
+  filter: blur(18px);
+}
+
+.cyclus-control-floor-light::after {
+  background:
+    linear-gradient(32deg, transparent 48%, rgba(255, 214, 70, calc(var(--cyclus-floor-nyar-light, 0) * .24)) 49%, transparent 50%),
+    linear-gradient(128deg, transparent 48.5%, rgba(14, 16, 20, calc(var(--cyclus-floor-seed-loss, 0) * .48)) 49.4%, transparent 50.4%);
+  filter: blur(.4px);
+  mix-blend-mode: screen;
+}
+
+.cyclus-control-floor-light[data-leader="nyar"] {
+  filter: saturate(1.18) brightness(.92) contrast(1.08);
+}
+
+.cyclus-hex-play-shape-stage {
+  position: fixed !important;
+  inset: clamp(86px, 11vh, 128px) clamp(12px, 3vw, 56px) clamp(102px, 16vh, 150px) !important;
+  z-index: 3 !important;
+  display: grid !important;
+  place-items: center !important;
+  overflow: visible !important;
+  pointer-events: none !important;
+}
+
+.cyclus-hex-play-shape-surface-host,
+.cyclus-hex-play-shape-stage .cyclus-hex-play-shape-surface-host,
+[data-cyclus-r4-shape-fit-host="true"].cyclus-hex-play-shape-surface-host,
+.cyclus-hex-play-shape-surface-host[data-cyclus-r4-shape-fit-host="true"] {
+  position: relative !important;
+  left: auto !important;
+  top: auto !important;
+  transform: none !important;
+  z-index: 4 !important;
+  display: grid !important;
+  place-items: center !important;
+  width: min(92vmin, 940px) !important;
+  height: min(92vmin, 940px) !important;
+  max-width: calc(100vw - 24px) !important;
+  max-height: calc(100vh - 190px) !important;
+  overflow: visible !important;
+  pointer-events: none !important;
+}
+
+.cyclus-hex-play-shape-surface-host .shape-surface,
+.cyclus-hex-play-shape-stage .shape-surface,
+svg[data-cyclus-r4-viewbox-fit="true"] {
+  width: 100% !important;
+  height: 100% !important;
+  max-width: 100% !important;
+  max-height: 100% !important;
+  display: block !important;
+  overflow: visible !important;
+  pointer-events: auto !important;
+}
+
+.cyclus-hex-play-shape-stage .shape-surface[data-cyclus-cb06-viewbox-fit="true"] .surface-bg {
+  fill: rgba(255, 255, 255, .010) !important;
+  stroke: rgba(255, 255, 255, .030) !important;
+}
+
+.cyclus-hex-play-shape-stage .shape-surface-content[data-cyclus-cb06-no-runtime-transform="true"] {
+  transform: none !important;
+  transform-box: view-box !important;
+  transform-origin: center !important;
+}
+
+.cyclus-hex-play-sound-icon-button,
+.cyclus-hex-play-sound-menu-button {
+  font-size: 24px !important;
+  line-height: 1 !important;
+  text-align: center !important;
+}
+
+.cyclus-hex-play-sound-icon-button[data-sound-enabled="false"],
+.cyclus-hex-play-sound-menu-button[data-sound-enabled="false"] {
+  opacity: .68;
+  filter: grayscale(.35);
+}
+
+.cyclus-hex-play-session-button[data-cyclus-final-exit="true"] {
+  border-color: rgba(255, 120, 120, .34);
+  background:
+    linear-gradient(180deg, rgba(255, 82, 82, .20), rgba(255, 82, 82, .055)),
+    rgba(18, 12, 14, .84);
+}
+
+@media (max-width: 760px) {
+  .cyclus-hex-play-shape-stage {
+    inset: 98px 8px 94px !important;
+  }
+
+  .cyclus-hex-play-shape-surface-host,
+  .cyclus-hex-play-shape-stage .cyclus-hex-play-shape-surface-host,
+  [data-cyclus-r4-shape-fit-host="true"].cyclus-hex-play-shape-surface-host,
+  .cyclus-hex-play-shape-surface-host[data-cyclus-r4-shape-fit-host="true"] {
+    width: min(96vmin, 760px) !important;
+    height: min(96vmin, 760px) !important;
+    max-height: calc(100vh - 178px) !important;
+  }
+}
+
+/* CB-06-G-06F activation glow containment: preserve floor clarity */
+html[data-cyclus-g06-living-control="1"] .cyclus-hex-play-shape-stage .shape-surface {
+  filter: drop-shadow(0 24px 42px rgba(0, 0, 0, .34)) !important;
+}
+
+html[data-cyclus-g06-living-control="1"] .cyclus-hex-play-shape-stage .slot[data-player-activated="true"],
+html[data-cyclus-g06-living-control="1"] .cyclus-hex-play-shape-stage .slot[data-nyar-activated="true"],
+html[data-cyclus-g06-living-control="1"] .cyclus-hex-play-shape-stage .slot[data-confirmed="true"],
+html[data-cyclus-g06-living-control="1"] .cyclus-hex-play-shape-stage .slot[data-nyar-confirmed="true"] {
+  filter: none !important;
+}
+
+/* CB-06-G-06G - Hex Gap Dominance Visual Channel.
+   Visual-only channel. Keeps shapes clear, preserves hex gaps,
+   avoids old floor-light vars, veil layers, and shape glow spread. */
+html[data-cyclus-g06-gap-dominance="1"] {
+  --cyclus-g06-natural-canvas-core-lift: 0.064;
+  --cyclus-g06-natural-canvas-fill-lift: rgba(188, 198, 198, .125);
+  --cyclus-g06-natural-canvas-tint-lift: rgba(196, 204, 204, .205);
+  --cyclus-g06-gap-stroke: rgba(226, 232, 230, .38);
+  --cyclus-g06-gap-width: .76px;
+  --cyclus-g06-gap-opacity: .80;
+}
+
+html[data-cyclus-g06-gap-dominance="1"] #hexPlayCanvasApp {
+  --hex-play-fill: var(--cyclus-g06-natural-canvas-fill-lift, rgba(184, 194, 194, .105));
+  --hex-play-tint: var(--cyclus-g06-natural-canvas-tint-lift, rgba(196, 204, 204, .18));
+  background:
+    radial-gradient(
+      circle at 50% 42%,
+      rgba(196, 204, 204, var(--cyclus-g06-natural-canvas-core-lift, .052)),
+      transparent 44%
+    ),
+    var(--hex-play-base, #090d0f);
+}
+
+html[data-cyclus-g06-gap-dominance="1"] .cyclus-hex-play-cell {
+  stroke: var(--cyclus-g06-gap-stroke, var(--hex-play-stroke, rgba(226, 232, 230, .34)));
+  stroke-width: var(--cyclus-g06-gap-width, .76px);
+  stroke-opacity: var(--cyclus-g06-gap-opacity, .80);
+  vector-effect: non-scaling-stroke;
+  filter: none;
+}
+
+html[data-cyclus-g06-gap-dominance="1"] .cyclus-hex-play-floor,
+html[data-cyclus-g06-gap-dominance="1"] .cyclus-hex-play-shape-stage,
+html[data-cyclus-g06-gap-dominance="1"] .shape-surface,
+html[data-cyclus-g06-gap-dominance="1"] .slot {
+  filter: none;
+}
+
+/* CB-06-G-06G1 - Suppress legacy floor-light screen channel while gap dominance is active.
+   Keeps the accepted hex-gap channel visible and prevents the old light-line artifact. */
+html[data-cyclus-g06-gap-dominance="1"] .cyclus-control-floor-light,
+html[data-cyclus-g06-gap-dominance="1"] .cyclus-control-floor-light::before,
+html[data-cyclus-g06-gap-dominance="1"] .cyclus-control-floor-light::after,
+html[data-cyclus-g06-gap-dominance="1"] .cyclus-control-grass,
+html[data-cyclus-g06-gap-dominance="1"] .cyclus-control-leak {
+  opacity: 0 !important;
+  background: none !important;
+  mix-blend-mode: normal !important;
+  filter: none !important;
+}
+
+/* CB-06-G-06G2 - Reference hex-gap line lighting.
+   Stable normal-state lighting only. No pulse, no finale, no old floor-light channel. */
+html[data-cyclus-g06-gap-dominance="1"] {
+  --cyclus-g06-gap-line-glow-a: rgba(158, 226, 216, .145);
+  --cyclus-g06-gap-line-glow-b: rgba(184, 232, 224, .075);
+  --cyclus-g06-reference-line-lift: 0.055;
+}
+
+html[data-cyclus-g06-gap-dominance="1"] .cyclus-hex-play-cell {
+  filter:
+    drop-shadow(0 0 0.42px var(--cyclus-g06-gap-line-glow-a, rgba(158, 226, 216, .145)))
+    drop-shadow(0 0 0.95px var(--cyclus-g06-gap-line-glow-b, rgba(184, 232, 224, .075)));
+}
+
+html[data-cyclus-g06-gap-dominance="1"][data-cyclus-g06-gap-dominance-mode="nyar"] .cyclus-hex-play-cell {
+  filter:
+    drop-shadow(0 0 0.38px rgba(150, 212, 204, .120))
+    drop-shadow(0 0 0.82px rgba(184, 232, 224, .058));
+}
+
+html[data-cyclus-g06-gap-dominance="1"][data-cyclus-g06-gap-dominance-mode="player"] .cyclus-hex-play-cell {
+  filter:
+    drop-shadow(0 0 0.52px rgba(190, 246, 236, .185))
+    drop-shadow(0 0 1.08px rgba(210, 246, 240, .095));
+}
+
+html[data-cyclus-g06-gap-dominance="1"] .cyclus-hex-play-shape-stage,
+html[data-cyclus-g06-gap-dominance="1"] .shape-surface,
+html[data-cyclus-g06-gap-dominance="1"] .slot {
+  filter: none;
+}
+
+/* CB-06-G-06G3 - Adaptive radial control grain spread.
+   Normal play visual state only. Uses DOM overlay grains on floor cells.
+   It preserves hex gaps, keeps shapes clear, and suppresses legacy floor-light screen artifacts. */
+#cyclus-g06-adaptive-grain-layer {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 9;
+  overflow: hidden;
+}
+
+.cyclus-g06-adaptive-grain {
+  position: fixed;
+  left: var(--cyclus-g06-grain-x);
+  top: var(--cyclus-g06-grain-y);
+  width: var(--cyclus-g06-grain-w);
+  height: var(--cyclus-g06-grain-h);
+  transform:
+    translate(-50%, -50%)
+    scale(var(--cyclus-g06-grain-scale, 1));
+  clip-path: polygon(
+    50% 2%,
+    94% 25%,
+    94% 75%,
+    50% 98%,
+    6% 75%,
+    6% 25%
+  );
+  background: var(--cyclus-g06-grain-fill);
+  opacity: var(--cyclus-g06-grain-opacity);
+  border: .9px solid var(--cyclus-g06-grain-edge);
+  box-shadow:
+    0 0 .6px var(--cyclus-g06-grain-core),
+    0 0 1.6px var(--cyclus-g06-grain-glow);
+  mix-blend-mode: var(--cyclus-g06-grain-blend);
+  transition:
+    opacity .28s ease,
+    transform .28s ease,
+    background .28s ease,
+    border-color .28s ease;
+}
+
+html[data-cyclus-g06-adaptive-grain="1"] .cyclus-hex-play-shape-stage,
+html[data-cyclus-g06-adaptive-grain="1"] .shape-surface,
+html[data-cyclus-g06-adaptive-grain="1"] .slot {
+  filter: none;
+}
+
+html[data-cyclus-g06-adaptive-grain="1"] .cyclus-control-floor-light,
+html[data-cyclus-g06-adaptive-grain="1"] .cyclus-control-floor-light::before,
+html[data-cyclus-g06-adaptive-grain="1"] .cyclus-control-floor-light::after,
+html[data-cyclus-g06-adaptive-grain="1"] .cyclus-control-grass,
+html[data-cyclus-g06-adaptive-grain="1"] .cyclus-control-leak {
+  opacity: 0 !important;
+  background: none !important;
+  mix-blend-mode: normal !important;
+  filter: none !important;
+}
+
+/* CB-06-G-06G5 - Painted control grain, not glass
+   Static contract for accepted opaque paint behavior.
+   Visual-only: no storage, no network, no law changes. */
+:root {
+  --cyclus-g06g5-player-paint-core: rgba(60, 162, 88, .94);
+  --cyclus-g06g5-player-paint-body: rgba(76, 175, 80, .88);
+  --cyclus-g06g5-player-paint-edge: rgba(212, 248, 212, .62);
+  --cyclus-g06g5-nyar-paint-core: rgba(20, 24, 25, .96);
+  --cyclus-g06g5-nyar-paint-body: rgba(5, 7, 8, .94);
+  --cyclus-g06g5-nyar-paint-edge: rgba(122, 130, 132, .48);
+}
+
+#cyclus-g06g5-viewport-paint-cap,
+#cyclus-g06g5-viewport-paint-cap [data-cyclus-g06g5-paint-role] {
+  opacity: 1 !important;
+  mix-blend-mode: normal !important;
+  background-blend-mode: normal !important;
+  backdrop-filter: none !important;
+  filter: none !important;
+  box-shadow: none !important;
+}
+

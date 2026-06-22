@@ -1,0 +1,251 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>CYCLUS — Session Ended</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --chromium-phosphor: rgba(174, 255, 218, 0.72);
+      --chromium-phosphor-soft: rgba(174, 255, 218, 0.18);
+      --chromium-phosphor-dim: rgba(105, 180, 152, 0.12);
+      --glass: rgba(5, 18, 16, 0.58);
+      --glass-line: rgba(205, 255, 232, 0.22);
+      --text: rgba(235, 255, 246, 0.94);
+      --muted: rgba(211, 238, 226, 0.72);
+    }
+    * { box-sizing: border-box; }
+    html, body {
+      width: 100%;
+      min-height: 100%;
+      margin: 0;
+      background: #020806;
+      color: var(--text);
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      overflow-x: hidden;
+    }
+    body {
+      min-height: 100vh;
+      display: grid;
+      place-items: center;
+      padding: clamp(18px, 4vw, 48px);
+    }
+    .cyclus-session-ended-card {
+      position: relative;
+      z-index: 2;
+      width: min(720px, calc(100vw - 32px));
+      padding: clamp(22px, 5vw, 42px);
+      border: 1px solid var(--glass-line);
+      border-radius: clamp(24px, 4vw, 38px);
+      background: linear-gradient(145deg, rgba(8, 25, 21, 0.70), rgba(4, 13, 11, 0.54));
+      box-shadow: 0 24px 120px rgba(0,0,0,0.54), inset 0 0 80px rgba(174,255,218,0.045);
+      backdrop-filter: blur(24px);
+      text-align: center;
+    }
+    .cyclus-session-ended-mark {
+      width: 72px;
+      height: 72px;
+      margin: 0 auto 18px;
+      border-radius: 24px;
+      display: grid;
+      place-items: center;
+      border: 1px solid rgba(205, 255, 232, 0.25);
+      background: rgba(174, 255, 218, 0.08);
+      color: var(--chromium-phosphor);
+      font-size: 30px;
+      letter-spacing: 0.08em;
+      box-shadow: 0 0 44px rgba(174,255,218,0.10);
+    }
+    h1 {
+      margin: 0;
+      font-size: clamp(32px, 7vw, 64px);
+      line-height: 1.02;
+      letter-spacing: -0.04em;
+    }
+    .cyclus-shared-cyclus-wordmark {
+      margin: 0;
+      font-family: Inter, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      font-weight: 800;
+      letter-spacing: -0.055em;
+      text-transform: uppercase;
+      color: rgba(235, 255, 246, 0.96);
+      font-size: clamp(46px, 8vw, 84px);
+      line-height: 0.95;
+    }
+
+    .seed-phrase {
+      margin: 14px 0 0;
+      color: var(--chromium-phosphor);
+      font-size: clamp(20px, 4vw, 34px);
+      font-weight: 700;
+    }
+    .body-copy {
+      margin: 18px auto 0;
+      max-width: 58ch;
+      color: var(--muted);
+      font-size: clamp(15px, 2.2vw, 18px);
+      line-height: 1.8;
+    }
+    .actions {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 12px;
+      margin-top: 28px;
+    }
+    .actions a {
+      min-width: min(100%, 240px);
+      padding: 13px 18px;
+      border-radius: 18px;
+      border: 1px solid rgba(205, 255, 232, 0.22);
+      color: var(--text);
+      text-decoration: none;
+      background: rgba(174, 255, 218, 0.075);
+      box-shadow: inset 0 0 34px rgba(174,255,218,0.035);
+      transition: transform 160ms ease, border-color 160ms ease, background 160ms ease;
+    }
+    .actions a:hover {
+      transform: translateY(-1px);
+      border-color: rgba(205, 255, 232, 0.42);
+      background: rgba(174, 255, 218, 0.12);
+    }
+    .receipt-note {
+      margin-top: 18px;
+      color: rgba(211, 238, 226, 0.54);
+      font-size: 12px;
+      letter-spacing: 0.04em;
+    }
+    @media (max-width: 620px) {
+      body { padding: 14px; }
+      .actions { flex-direction: column; }
+    }
+
+    body[data-cyclus-h02-full-play-canvas="1"] {
+      --chromium-phosphor: rgba(226, 234, 232, 0.72);
+      --chromium-phosphor-soft: rgba(188, 198, 198, 0.16);
+      --chromium-phosphor-dim: rgba(116, 132, 132, 0.10);
+      --glass: rgba(17, 23, 30, 0.78);
+      --glass-line: rgba(230, 240, 238, 0.18);
+      --text: rgba(237, 246, 244, 0.94);
+      --muted: rgba(211, 224, 224, 0.72);
+      background: #05080d !important;
+    }
+    body[data-cyclus-h02-full-play-canvas="1"] .cyclus-session-ended-card {
+      z-index: 3;
+      border-color: rgba(230, 240, 238, 0.18);
+      background: linear-gradient(145deg, rgba(24, 31, 39, 0.86), rgba(11, 16, 22, 0.80));
+      box-shadow: 0 24px 120px rgba(0, 0, 0, 0.54), inset 0 0 70px rgba(188, 198, 198, 0.045);
+    }
+  </style>
+</head>
+<body>
+  <main class="cyclus-session-ended-card cyclus-shared-entry-exit-card" role="main" aria-live="polite">
+    <div class="cyclus-session-ended-mark">CY</div>
+    <h1 id="session-title" class="cyclus-shared-cyclus-wordmark">CYCLUS</h1>
+    <p class="seed-phrase" id="seed-phrase"></p>
+    <p class="body-copy" id="session-body"></p>
+    <nav class="actions" aria-label="Session ended actions">
+      <a id="return-results" href="./shape-results-hub.html?fromSessionEnded=1&doesNotRecalculateResults=1&g05_layout_r2=1"></a>
+      <a id="return-start" href="./cyclus-clean-start.html?fromSessionEnded=1&doesNotRecalculateResults=1&g05_layout_r2=1"></a>
+    </nav>
+    <p class="receipt-note" id="receipt-note"></p>
+  </main>
+  <script>
+    const COPY = {
+      ar: {
+        dir: "rtl",
+        title: "CYCLUS",
+        seed: "\u0643\u0644 \u0646\u0647\u0627\u064a\u0629 \u0628\u0630\u0631\u0629",
+        body: "\u0627\u0646\u062a\u0647\u062a \u0647\u0630\u0647 \u0627\u0644\u062f\u0648\u0631\u0629. \u064a\u0645\u0643\u0646\u0643 \u0627\u0644\u0639\u0648\u062f\u0629 \u0625\u0644\u0649 \u0627\u0644\u0646\u062a\u0627\u0626\u062c \u0648\u0627\u0644\u0623\u0634\u0643\u0627\u0644 \u0644\u0645\u0648\u0627\u0635\u0644\u0629 \u0627\u0644\u0645\u0633\u0627\u0631\u060c \u0623\u0648 \u0627\u0644\u0631\u062c\u0648\u0639 \u0625\u0644\u0649 CYCLUS \u062f\u0648\u0646 \u0625\u0639\u0627\u062f\u0629 \u0627\u062d\u062a\u0633\u0627\u0628 \u0627\u0644\u0646\u062a\u0627\u0626\u062c.",
+        results: "\u0627\u0644\u0639\u0648\u062f\u0629 \u0625\u0644\u0649 \u0627\u0644\u0646\u062a\u0627\u0626\u062c \u0648\u0627\u0644\u0623\u0634\u0643\u0627\u0644",
+        start: "\u0627\u0644\u0639\u0648\u062f\u0629 \u0625\u0644\u0649 CYCLUS",
+        note: "\u0644\u0627 \u062a\u0639\u064a\u062f \u0647\u0630\u0647 \u0627\u0644\u0635\u0641\u062d\u0629 \u0627\u062d\u062a\u0633\u0627\u0628 \u0627\u0644\u0646\u062a\u0627\u0626\u062c."
+      },
+      en: {
+        dir: "ltr",
+        title: "CYCLUS",
+        seed: "Every end is a seed",
+        body: "This cycle has ended. You can return to Results & Shapes to continue the path, or return to CYCLUS without recalculating results.",
+        results: "Return to Results & Shapes",
+        start: "Return to CYCLUS",
+        note: "This page does not recalculate results."
+      },
+      fr: {
+        dir: "ltr",
+        title: "CYCLUS",
+        seed: "Chaque fin est une graine",
+        body: "Ce cycle est terminé. Vous pouvez revenir aux résultats et aux formes pour continuer le parcours, ou revenir à CYCLUS sans recalculer les résultats.",
+        results: "Retour aux résultats et formes",
+        start: "Retour à CYCLUS",
+        note: "Cette page ne recalcule pas les résultats."
+      },
+      zh: {
+        dir: "ltr",
+        title: "CYCLUS",
+        seed: "\u6bcf\u4e00\u6b21\u7ed3\u675f\u90fd\u662f\u79cd\u5b50",
+        body: "\u672c\u8f6e\u5df2\u7ed3\u675f\u3002\u4f60\u53ef\u4ee5\u56de\u5230\u7ed3\u679c\u4e0e\u5f62\u72b6\u7ee7\u7eed\u8def\u5f84\uff0c\u6216\u56de\u5230 CYCLUS\uff0c\u4e0d\u91cd\u65b0\u8ba1\u7b97\u7ed3\u679c\u3002",
+        results: "\u8fd4\u56de\u7ed3\u679c\u4e0e\u5f62\u72b6",
+        start: "\u8fd4\u56de CYCLUS",
+        note: "\u672c\u9875\u4e0d\u91cd\u65b0\u8ba1\u7b97\u7ed3\u679c\u3002"
+      }
+    };
+    const params = new URLSearchParams(window.location.search);
+    const lang = COPY[params.get("lang")] ? params.get("lang") : "ar";
+    const copy = COPY[lang];
+    document.documentElement.lang = lang;
+    document.documentElement.dir = copy.dir;
+    document.getElementById("session-title").textContent = copy.title;
+    document.getElementById("seed-phrase").textContent = copy.seed;
+    document.getElementById("session-body").textContent = copy.body;
+    document.getElementById("return-results").textContent = copy.results;
+    document.getElementById("return-start").textContent = copy.start;
+    document.getElementById("receipt-note").textContent = copy.note;
+    function carryRoute(targetFile) {
+      const route = new URLSearchParams();
+      for (const key of ["lang", "shape", "round", "starter", "chosenBy", "playerMatchScore", "nyarMatchScore", "matchWin", "unlockSegmented", "seedDestroyed", "nyarMatchWin"]) {
+        const value = params.get(key);
+        if (value !== null && value !== "") route.set(key, value);
+      }
+      route.set("fromSessionEnded", "1");
+      route.set("doesNotRecalculateResults", "1");
+      route.set("g05_layout_r2", "1");
+      return "./" + targetFile + "?" + route.toString();
+    }
+    document.getElementById("return-results").href = carryRoute("shape-results-hub.html");
+    document.getElementById("return-start").href = carryRoute("cyclus-clean-start.html");
+    window.CYCLUS_SESSION_ENDED_RECEIPT = Object.freeze({
+      page: "cyclus-session-ended",
+      chromiumPhosphor: true,
+      playCanvasGhost: true,
+      manualPlayCanvasFallbackRemoved: true,
+      lightIframeBackgroundExpected: true,
+      playCanvasBackgroundShell: true,
+      realHexPlayFloorClasses: true,
+      sharedEntryExitCard: true,
+      sharedCyclusWordmark: true,
+      preservesHexFloorBackground: true,
+      removesCentralPlayShape: true,
+      doesNotRecalculateResults: true,
+      fromSessionEnded: true
+    });
+  </script>
+
+  <script type="module" id="cyclus-h02-session-ended-full-canvas">
+    import { mountCyclusSharedFullPlayCanvasBackground } from "./src/view/cyclus-shared-full-play-canvas-background.mjs";
+
+    const root = mountCyclusSharedFullPlayCanvasBackground();
+    window.CYCLUS_SESSION_ENDED_FULL_CANVAS_RECEIPT = Object.freeze({
+      phaseId: "CB-06-H-06E-1-session-ended-light-background",
+      mounted: Boolean(root),
+      realFullPlayCanvasBackground: Boolean(root),
+      activePlayShapeHiddenInFrame: true,
+      fallbackPreserved: false,
+      manualFallbackRemoved: true,
+      lightIframeBackground: true,
+      localOnly: true,
+      noStorage: true
+    });
+  </script>
+</body>
+</html>
