@@ -692,9 +692,10 @@ function getNyarPressureFromAiScore(aiScore) {
 function isCgtNyarRuntimeFlagEnabled() {
   try {
     const params = new URLSearchParams(window.location.search);
-    return params.get('cgtNyar') === '1' || params.get('cgtNyar') === 'true';
+    const legacyOptOut = params.get('legacyNyar') === '1' || params.get('legacyNyar') === 'true' || params.get('cgtNyar') === '0' || params.get('cgtNyar') === 'false';
+    return !legacyOptOut;
   } catch (error) {
-    return false;
+    return true;
   }
 }
 
@@ -707,7 +708,7 @@ function getRecentPlayerElementKeysForCgtNyar() {
     .filter(Boolean)
     .slice(-6);
 }
-const CYCLUS_CGT_NYAR_RUNTIME_RECEIPT = 'CB-06-MATH-01F-cgt-nyar-flag-bridge';
+const CYCLUS_CGT_NYAR_RUNTIME_RECEIPT = 'CB-06-MATH-02C-default-cgt-nyar-bridge';
 
 function writeCgtNyarRuntimeReceipt(details = {}) {
   try {
