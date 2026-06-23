@@ -56,6 +56,66 @@ function recentPatternStats(recentPlayerElements = []) {
   };
 }
 
+
+const ELEMENT_MEDIATION_CENTER = Object.freeze({
+  "H|S": "F",
+  "F|C": "S",
+  "S|B": "C",
+  "H|C": "B",
+  "F|B": "H"
+});
+
+function elementPairKey(leftElementKey, rightElementKey) {
+  const left = normalizeElementKey(leftElementKey);
+  const right = normalizeElementKey(rightElementKey);
+  if (left === right) return "";
+  const ordered = [left, right].sort((a, b) => ELEMENT_KEYS.indexOf(a) - ELEMENT_KEYS.indexOf(b));
+  return ordered[0] + "|" + ordered[1];
+}
+
+export function getCgtElementMediationCenter(leftElementKey, rightElementKey) {
+  return ELEMENT_MEDIATION_CENTER[elementPairKey(leftElementKey, rightElementKey)] || null;
+}
+
+export function calculateElementMediationValue({
+  elementKey,
+  recentPlayerElements = []
+} = {}) {
+  const element = normalizeElementKey(elementKey);
+  const recent = Array.isArray(recentPlayerElements)
+    ? recentPlayerElements.map(normalizeElementKey).filter(Boolean)
+    : [];
+
+  const distinctRecent = [];
+  for (let index = recent.length - 1; index >= 0; index -= 1) {
+    const key = recent[index];
+    if (!distinctRecent.includes(key)) distinctRecent.push(key);
+    if (distinctRecent.length >= 2) break;
+  }
+
+  if (distinctRecent.length < 2) {
+    return Object.freeze({
+      value: 0,
+      pair: Object.freeze([]),
+      centerElement: null,
+      matched: false
+    });
+  }
+
+  const pair = Object.freeze([distinctRecent[1], distinctRecent[0]]);
+  const centerElement = getCgtElementMediationCenter(pair[0], pair[1]);
+  const matched = centerElement === element;
+  const historyLift = clamp01(Math.min(recent.length, 6) / 6) * 0.10;
+  const value = matched ? clamp01(0.30 + historyLift) : 0;
+
+  return Object.freeze({
+    value: round3(value),
+    pair,
+    centerElement,
+    matched
+  });
+}
+
 export function calculateCgtNyarFateVector({
   elementKey,
   preview = {},
@@ -174,6 +234,12 @@ export function calculateCgtNyarPredictiveScore({
     historyDepth
   } = recentPatternStats(recentPlayerElements);
 
+  const mediation = calculateElementMediationValue({
+    elementKey: element,
+    recentPlayerElements
+  });
+  const mediationScore = mediation.value;
+
   const playerThreat =
     clamp01(
       playerLeadPressure * 0.38 +
@@ -225,6 +291,20 @@ const recoveryTransitionPressure = clamp01(
   trueCollapsePressure * 0.22 -
   fate.collapse * 0.08
 );
+const mediationRoleGate = clamp01(
+  1 -
+  Math.max(0, collapseRolePressure - 0.24) * 2.80 -
+  Math.max(0, recoveryTransitionPressure - 0.32) * 2.60 -
+  Math.max(0, trueCollapsePressure - 0.36) * 1.40
+);
+const collapseMediationGuard = element === "F"
+  ? clamp01(1 - Math.max(0, fate.collapse - 0.30) * 7.00 - Math.max(0, fate.distortion - 0.28) * 5.00)
+  : 1;
+const recoveryMediationGuard = element === "S"
+  ? clamp01(1 - Math.max(0, fate.flourishing - 0.36) * 10.00)
+  : 1;
+const roleSpecificMediationGate = clamp01(mediationRoleGate * collapseMediationGuard * recoveryMediationGuard);
+const effectiveMediationScore = mediationScore * roleSpecificMediationGate;
 
   const recentRoleElements = Array.isArray(recentPlayerElements)
     ? recentPlayerElements.map(normalizeElementKey).filter(Boolean).slice(-5)
@@ -350,6 +430,7 @@ const counterRoleMemoryPressure = clamp01(
     immediate * 0.42 +
     fateAdvantage * 0.72 +
     roleFit * 0.92 +
+    effectiveMediationScore * 2.05 +
     Math.max(0, deltaSystem) * 0.035;
 
   return Object.freeze({
@@ -358,7 +439,14 @@ const counterRoleMemoryPressure = clamp01(
     predictiveScore: round3(predictiveScore),
     fate,
     roleFit: round3(roleFit),
-    fateAdvantage: round3(fateAdvantage)
+    fateAdvantage: round3(fateAdvantage),
+    mediation,
+    mediationScore: round3(mediationScore),
+    mediationGate: round3(mediationRoleGate),
+    collapseMediationGuard: round3(collapseMediationGuard),
+    recoveryMediationGuard: round3(recoveryMediationGuard),
+    roleSpecificMediationGate: round3(roleSpecificMediationGate),
+    effectiveMediationScore: round3(effectiveMediationScore)
   });
 }
 
