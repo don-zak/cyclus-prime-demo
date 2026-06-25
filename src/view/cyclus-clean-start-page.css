@@ -344,54 +344,33 @@ body {
   color: rgba(235, 255, 246, 0.96);
 }
 
-/* CB-06-H-02 clean start real full play canvas carrier */
-body[data-cyclus-h02-full-play-canvas="1"] #cyclusCleanStartApp {
+/* CB-06-SHELL-03 watercolor-only hardcut shell: non-play pages only.
+   Keeps play canvas and accepted hex floor untouched while removing the old iframe background cost here. */
+html,
+body {
+  background:
+    linear-gradient(180deg, rgba(238, 255, 250, 0.28), rgba(211, 241, 248, 0.18)),
+    url("../../public/assets/backgrounds/cyclus-watercolor-shell.webp") center center / cover no-repeat,
+    #d8f4f3;
+}
+
+#cyclusCleanStartApp {
   background: transparent !important;
 }
 
-body[data-cyclus-h02-full-play-canvas="1"] .cyclus-clean-start-shell {
-  position: relative !important;
-  z-index: 2 !important;
-  background: transparent !important;
-}
-
-/* CB-06-H-02E card-scoped dimming only */
-body[data-cyclus-h02-full-play-canvas="1"] .cyclus-clean-concept-overlay:not([hidden]) {
-  background: transparent !important;
-  backdrop-filter: none !important;
-}
-
-body[data-cyclus-h02-full-play-canvas="1"] .cyclus-clean-concept-card {
-  position: relative !important;
-  isolation: isolate !important;
-  overflow: hidden !important;
-  background: transparent !important;
-  border-color: rgba(230, 240, 238, 0.22) !important;
-  box-shadow: 0 28px 130px rgba(0, 0, 0, 0.68) !important;
-}
-
-body[data-cyclus-h02-full-play-canvas="1"] .cyclus-clean-concept-card::before {
+#cyclusCleanStartApp::before {
   content: "";
-  position: absolute;
+  position: fixed;
   inset: 0;
-  border-radius: inherit;
-  background: linear-gradient(145deg, rgba(22, 29, 37, 0.96), rgba(9, 14, 20, 0.94));
-  backdrop-filter: blur(8px) saturate(0.82);
-  -webkit-backdrop-filter: blur(8px) saturate(0.82);
-  box-shadow: inset 0 0 76px rgba(188, 198, 198, 0.05);
   z-index: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(circle at 48% 48%, rgba(255, 255, 255, 0.13), transparent 44%),
+    linear-gradient(90deg, rgba(235, 255, 248, 0.22), rgba(137, 205, 232, 0.10));
 }
 
-body[data-cyclus-h02-full-play-canvas="1"] .cyclus-clean-concept-card > * {
-  position: relative;
-  z-index: 1;
-}
-
-body[data-cyclus-h02-full-play-canvas="1"] .cyclus-clean-concept-section {
-  background: rgba(20, 26, 34, 0.72) !important;
-  border-color: rgba(226, 232, 240, 0.14) !important;
-}
-
-body[data-cyclus-h02-full-play-canvas="1"] .cyclus-clean-concept-languages {
-  background: rgba(12, 17, 24, 0.72) !important;
+.cyclus-clean-start-card,
+.cyclus-shared-entry-exit-card {
+  background:
+    linear-gradient(145deg, rgba(8, 25, 24, 0.74), rgba(4, 13, 16, 0.58)) !important;
 }

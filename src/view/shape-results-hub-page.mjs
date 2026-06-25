@@ -1,4 +1,3 @@
-import { mountCyclusSharedFullPlayCanvasBackground } from "./cyclus-shared-full-play-canvas-background.mjs";
 export const CYCLUS_SHAPE_RESULTS_HUB_PHASE_ID =
   'CB_05_C_RESULTS_HUB_SHAPE_PROGRESSION';
 
@@ -254,6 +253,34 @@ function parseNumber(value, fallback = 0) {
   return Number.isFinite(parsed) ? parsed : fallback;
 }
 
+function readFirstParam(params, names, fallback = '') {
+  for (const name of names) {
+    const value = params.get(name);
+    if (value !== null && value !== '') return value;
+  }
+  return fallback;
+}
+
+function normalizeMatchScoresForResultsHub(params) {
+  const player = parseNumber(readFirstParam(params, ['playerMatchScore', 'playerScore', 'score'], '50'), 50);
+  const nyar = parseNumber(readFirstParam(params, ['nyarMatchScore', 'nyarScore'], '50'), 50);
+
+  if (player <= 0 && nyar <= 0) {
+    return { player: 50, nyar: 50, zeroZeroRecovered: true };
+  }
+
+  return { player, nyar, zeroZeroRecovered: false };
+}
+
+function isPlayerSegmentedUnlockAuthorized(params, scores) {
+  return (
+    params.get('matchWin') === '1' &&
+    params.get('unlockSegmented') === '1' &&
+    (scores.player >= 100 || scores.nyar <= 0) &&
+    !(scores.player <= 0 && scores.nyar <= 0)
+  );
+}
+
 function getShape(id) {
   return SHAPES.find((shape) => shape.id === id) || SHAPES[0];
 }
@@ -349,13 +376,15 @@ function getPlayUrl(shapeId) {
 }
 
 function openChosenShape(shapeId, actor = 'player') {
-  state.chosenShapeId = shapeId;
+  const requestedShapeId = parseNumber(shapeId, 3);
+  const safeShapeId = requestedShapeId >= 7 && !state.unlockSegmented ? 6 : requestedShapeId;
+  state.chosenShapeId = safeShapeId;
   state.choiceActor = actor;
   state.choiceCardOpen = true;
   render();
 
   window.setTimeout(() => {
-    window.location.href = getPlayUrl(shapeId);
+    window.location.href = getPlayUrl(safeShapeId);
   }, 80);
 }
 
@@ -711,6 +740,9 @@ function render() {
     segmentedShapeIds: state.unlockSegmented ? segmentedShapes.map((shape) => shape.id) : [],
     primaryOnlyAtStart: !state.unlockSegmented,
     segmentedHiddenUntilUnlock: true,
+    matchScoreZeroZeroRecovered: Boolean(state.scoreHandoffRecoveredFromZero),
+    matchScoreStartsAtFiftyWhenMissing: true,
+    segmentedUnlockRequiresAuthorizedPlayerMatchWin: true,
     starButtonsUseShapePointCount: true,
     topCenteredShapeButtons: true,
     languageTutorialButtons: true,
@@ -735,6 +767,8 @@ function render() {
     routesBackToHexPlayCanvas: true,
     resultFrozenNoRecalculation: true,
     nextShapeHandoffCarriesPreviousResult: true,
+    staticWatercolorShell: true,
+    usesIframeBackground: false,
     noStorage: true,
     noNetwork: true,
     localOnly: true
@@ -744,14 +778,15 @@ function render() {
 }
 
 export function mountShapeResultsHubPage() {
-  mountCyclusSharedFullPlayCanvasBackground();
   installCyclusSingleMatchReportDataFlow();
 const params = getParams();
 
   state.lang = supportedLang(params.get('lang') || 'ar');
   state.currentShapeId = parseNumber(params.get('shape'), 3);
-  state.playerScore = parseNumber(params.get('playerScore') || params.get('score'), 0);
-  state.nyarScore = parseNumber(params.get('nyarScore'), 0);
+  const carriedScores = normalizeMatchScoresForResultsHub(params);
+  state.playerScore = carriedScores.player;
+  state.nyarScore = carriedScores.nyar;
+  state.scoreHandoffRecoveredFromZero = carriedScores.zeroZeroRecovered;
   state.lastElement = params.get('element') || '';
   state.tutorialOpen = false;
   state.reportOpen = false;
@@ -768,8 +803,8 @@ const params = getParams();
   state.seed = params.get('seed') || '1.000';
   state.delegatedToNyar = params.get('delegate') === 'nyar';
   state.resultFrozen = params.get('resultFrozen') === '1' || params.get('roundComplete') === '1';
-  state.matchWin = params.get('matchWin') === '1';
-  state.unlockSegmented = state.matchWin && params.get('unlockSegmented') === '1';
+  state.matchWin = isPlayerSegmentedUnlockAuthorized(params, carriedScores);
+  state.unlockSegmented = state.matchWin;
   state.shapeHistory = (params.get('history') || '')
     .split(',')
     .map((id) => parseNumber(id, 0))

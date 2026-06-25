@@ -1113,12 +1113,20 @@ html[data-cyclus-g06-gap-dominance="1"] {
   --cyclus-g06-gap-stroke: rgba(226, 232, 230, .38);
   --cyclus-g06-gap-width: .76px;
   --cyclus-g06-gap-opacity: .80;
+  --cyclus-vis-r3-canvas-wash: rgba(196, 204, 204, 0);
+  --cyclus-vis-r3-canvas-wash-radius: 44%;
+  --cyclus-vis-r3-visual-level: 0;
 }
 
 html[data-cyclus-g06-gap-dominance="1"] #hexPlayCanvasApp {
   --hex-play-fill: var(--cyclus-g06-natural-canvas-fill-lift, rgba(184, 194, 194, .105));
   --hex-play-tint: var(--cyclus-g06-natural-canvas-tint-lift, rgba(196, 204, 204, .18));
   background:
+    radial-gradient(
+      circle at 50% 54%,
+      var(--cyclus-vis-r3-canvas-wash, rgba(196, 204, 204, 0)),
+      transparent var(--cyclus-vis-r3-canvas-wash-radius, 44%)
+    ),
     radial-gradient(
       circle at 50% 42%,
       rgba(196, 204, 204, var(--cyclus-g06-natural-canvas-core-lift, .052)),
@@ -1170,15 +1178,17 @@ html[data-cyclus-g06-gap-dominance="1"] .cyclus-hex-play-cell {
 }
 
 html[data-cyclus-g06-gap-dominance="1"][data-cyclus-g06-gap-dominance-mode="nyar"] .cyclus-hex-play-cell {
+  /* VIS-R3D: keep neutral hex-line light for n'yar; the dark signal is
+     stronger local charcoal mosaic grains, not a full-canvas dark mat. */
   filter:
-    drop-shadow(0 0 0.38px rgba(150, 212, 204, .120))
-    drop-shadow(0 0 0.82px rgba(184, 232, 224, .058));
+    drop-shadow(0 0 0.42px var(--cyclus-g06-gap-line-glow-a, rgba(158, 226, 216, .145)))
+    drop-shadow(0 0 0.95px var(--cyclus-g06-gap-line-glow-b, rgba(184, 232, 224, .075)));
 }
 
 html[data-cyclus-g06-gap-dominance="1"][data-cyclus-g06-gap-dominance-mode="player"] .cyclus-hex-play-cell {
   filter:
-    drop-shadow(0 0 0.52px rgba(190, 246, 236, .185))
-    drop-shadow(0 0 1.08px rgba(210, 246, 240, .095));
+    drop-shadow(0 0 0.58px var(--cyclus-g06-gap-line-glow-a, rgba(172, 244, 190, .160)))
+    drop-shadow(0 0 1.14px var(--cyclus-g06-gap-line-glow-b, rgba(214, 252, 222, .085)));
 }
 
 html[data-cyclus-g06-gap-dominance="1"] .cyclus-hex-play-shape-stage,
@@ -1268,3 +1278,90 @@ html[data-cyclus-g06-adaptive-grain="1"] .cyclus-control-leak {
   box-shadow: none !important;
 }
 
+
+/* CB-06-VIS-SM-01R1-FORCE: bottom horizontal element dock on small screens */
+@media (max-width: 480px), (max-height: 900px) {
+  .cyclus-recovered-element-buttons {
+    position: fixed !important;
+    left: 12px !important;
+    right: 12px !important;
+    top: auto !important;
+    bottom: calc(12px + env(safe-area-inset-bottom, 0px)) !important;
+    width: auto !important;
+    max-width: calc(100vw - 24px) !important;
+    height: auto !important;
+    max-height: 76px !important;
+    display: grid !important;
+    grid-template-columns: repeat(5, minmax(0, 1fr)) !important;
+    grid-auto-flow: column !important;
+    gap: 8px !important;
+    padding: 8px 10px !important;
+    margin: 0 !important;
+    transform: none !important;
+    align-items: center !important;
+    justify-items: center !important;
+    border-radius: 18px !important;
+    z-index: 999 !important;
+    pointer-events: auto !important;
+  }
+
+  .cyclus-recovered-element-btn {
+    width: 56px !important;
+    height: 56px !important;
+    min-width: 52px !important;
+    min-height: 52px !important;
+    max-width: 56px !important;
+    max-height: 56px !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    border-radius: 15px !important;
+    transform: none !important;
+  }
+
+  .cyclus-recovered-element-btn:hover,
+  .cyclus-recovered-element-btn:focus,
+  .cyclus-recovered-element-btn[data-active="true"] {
+    transform: translateY(-2px) !important;
+  }
+
+  .cyclus-recovered-element-halo {
+    width: 32px !important;
+    height: 32px !important;
+  }
+
+  .cyclus-recovered-element-name {
+    display: none !important;
+  }
+
+  .cyclus-hex-play-hud-left,
+  .cyclus-hex-play-hud-right {
+    top: 8px !important;
+    z-index: 1000 !important;
+  }
+
+  .cyclus-hex-play-hud-left {
+    left: 8px !important;
+  }
+
+  .cyclus-hex-play-hud-right {
+    right: 8px !important;
+  }
+}
+
+@media (max-width: 380px) {
+  .cyclus-recovered-element-buttons {
+    left: 8px !important;
+    right: 8px !important;
+    bottom: calc(8px + env(safe-area-inset-bottom, 0px)) !important;
+    max-width: calc(100vw - 16px) !important;
+    gap: 6px !important;
+    padding: 7px 8px !important;
+  }
+
+  .cyclus-recovered-element-btn {
+    width: 52px !important;
+    height: 52px !important;
+    min-width: 50px !important;
+    min-height: 50px !important;
+  }
+}

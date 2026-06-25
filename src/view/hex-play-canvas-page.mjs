@@ -1,4 +1,4 @@
-import {
+﻿import {
   CYCLUS_RECOVERED_ELEMENT_DEFS,
   createRecoveredElementButtons,
   getRecoveredElementButtonsContract
@@ -10,6 +10,14 @@ import {
   normalizeFloorShapeId
 } from './shape-group-floor-palette.mjs';
 import { renderHexFloor } from './hex-play-canvas-visual-floor-core.mjs';
+import {
+  CYCLUS_VIS_R3_LIVE_ADAPTIVE_GRAIN_PHASE_ID,
+  readCb06VisR3FloorDominanceFromParams,
+  readCb06VisR3FloorDominanceFromScores,
+  computeCb06VisR3FloorVisualTokens,
+  computeCb06VisR3AdaptiveGrainMetrics,
+  createCb06VisR3DominanceSignature,
+} from './cb06visr3-live-adaptive-grain-runtime.mjs';
 
 import {
   evaluateLegacyHoverPreview
@@ -25,6 +33,8 @@ import {
   evaluateRuntimeAiCandidates,
   evaluateRuntimeAiCandidatesWithCgtNyar
 } from '../runtime/cyclus-github-law-adapter.mjs';
+import { createPositionAwarenessAudit, createLiveBoundedPositionBlend } from '../runtime/cyclus-position-awareness-runtime.mjs?cb06pos02b=1';
+import { createNyarRelationalClosureAudit } from '../runtime/cyclus-nyar-relational-closure-audit.mjs';
 import { evaluateInteraction } from '../core/rule-engine.mjs';
 import { createCard } from '../core/card-model.mjs';
 import { createAudioCuePolicy } from '../experience/audio-cue-policy.mjs';
@@ -57,6 +67,20 @@ const PHASES = Object.freeze({
   EXCHANGE_RESOLVED: 'exchange_resolved',
   TERMINAL: 'terminal'
 });
+
+const CYCLUS_LR_SAFE_RESULTS_OVERLAY_PHASE_ID =
+  'CB-06-LR-03-safe-same-page-results-overlay-preserve-backgrounds';
+
+const RESULTS_SHAPE_CHOICES = Object.freeze([
+  Object.freeze({ id: 3, family: 'star_cluster_family', label: '3' }),
+  Object.freeze({ id: 4, family: 'star_cluster_family', label: '4' }),
+  Object.freeze({ id: 5, family: 'star_cluster_family', label: '5' }),
+  Object.freeze({ id: 6, family: 'star_cluster_family', label: '6' }),
+  Object.freeze({ id: 7, family: 'segmented_star_family', label: '7' }),
+  Object.freeze({ id: 8, family: 'segmented_star_family', label: '8' }),
+  Object.freeze({ id: 9, family: 'segmented_star_family', label: '9' }),
+  Object.freeze({ id: 10, family: 'segmented_star_family', label: '10' })
+]);
 
 const ELEMENT_COLORS = Object.freeze(Object.fromEntries(
   CYCLUS_RECOVERED_ELEMENT_DEFS.map((element) => [element.key, element.color])
@@ -291,7 +315,9 @@ const state = {
   lastScoringActor: null,
   scoreLedger: [],
   pendingNyarDueAt: null,
-  pendingNyarRemainingMs: null
+  pendingNyarRemainingMs: null,
+  resultsOverlayOpen: false,
+  floorDominanceSignature: null
 };
 
 function createNode(tagName, className, textContent) {
@@ -329,12 +355,13 @@ function readNumberParam(parameters, names, fallback = null) {
 }
 
 function isSegmentedShapeAuthorizedFromParams(parameters) {
+  const continueAfterMatchWin = parameters.get('continueAfterMatchWin') === '1';
   const matchWin = parameters.get('matchWin') === '1';
   const unlockSegmented = parameters.get('unlockSegmented') === '1';
   const player = readNumberParam(parameters, ['playerMatchScore', 'playerScore', 'score'], 50);
   const nyar = readNumberParam(parameters, ['nyarMatchScore', 'nyarScore'], 50);
 
-  return matchWin && unlockSegmented && (player >= 100 || nyar <= 0);
+  return continueAfterMatchWin && matchWin && unlockSegmented && player >= 100 && player > nyar;
 }
 
 function normalizeRequestedShapeForMatchUnlock(shapeValue, parameters) {
@@ -368,12 +395,27 @@ function formatScore(value) {
   return String(Math.max(0, Math.round(value))).padStart(3, '0');
 }
 
+function normalizeDisplayMatchScores(playerValue, nyarValue) {
+  const player = Number(playerValue);
+  const nyar = Number(nyarValue);
+  const safePlayer = Number.isFinite(player) ? player : 50;
+  const safeNyar = Number.isFinite(nyar) ? nyar : 50;
+
+  // CB-06-SCORE-01 guard: 000/000 is a corrupted handoff state,
+  // not a valid CYCLUS persistent match score.
+  if (safePlayer <= 0 && safeNyar <= 0) {
+    return { player: 50, nyar: 50, zeroZeroRecovered: true };
+  }
+
+  return { player: safePlayer, nyar: safeNyar, zeroZeroRecovered: false };
+}
+
 function hasPlayerWonFullMatch() {
   const displayScores = getDisplayMatchScores();
   const player = Number(displayScores.player);
   const nyar = Number(displayScores.nyar);
 
-  return Number.isFinite(player) && Number.isFinite(nyar) && (player >= 100 || nyar <= 0);
+  return !displayScores.zeroZeroRecovered && Number.isFinite(player) && Number.isFinite(nyar) && (player >= 100 || nyar <= 0);
 }
 
 function hasNyarWonFullMatch() {
@@ -381,7 +423,7 @@ function hasNyarWonFullMatch() {
   const player = Number(displayScores.player);
   const nyar = Number(displayScores.nyar);
 
-  return Number.isFinite(player) && Number.isFinite(nyar) && (nyar >= 100 || player <= 0);
+  return !displayScores.zeroZeroRecovered && Number.isFinite(player) && Number.isFinite(nyar) && (nyar >= 100 || player <= 0);
 }
 
 function getFullMatchWinner() {
@@ -394,18 +436,22 @@ function hasFullMatchEnded() {
   return getFullMatchWinner() !== null;
 }
 function getDisplayMatchScores() {
-  return {
-    player: state.matchScore?.playerMatchScore ?? state.playerScore,
-    nyar: state.matchScore?.nyarMatchScore ?? state.nyarScore
-  };
+  return normalizeDisplayMatchScores(
+    state.matchScore?.playerMatchScore ?? state.playerScore,
+    state.matchScore?.nyarMatchScore ?? state.nyarScore
+  );
 }
 
-function updateScores() {
+function updateScores({ refreshFloorDominance = true, reason = 'score_update' } = {}) {
   const playerNode = document.getElementById('hexPlayPlayerScoreValue');
   const nyarNode = document.getElementById('hexPlayNyarScoreValue');
   const displayScores = getDisplayMatchScores();
   if (playerNode) playerNode.textContent = formatScore(displayScores.player);
   if (nyarNode) nyarNode.textContent = formatScore(displayScores.nyar);
+
+  if (refreshFloorDominance) {
+    refreshCb06VisR3FloorDominanceFromLiveMatchScore({ reason, rerenderFloor: true });
+  }
 }
 
 function updateTimer() {
@@ -422,8 +468,7 @@ function updateStatus(message = null) {
 }
 
 function shouldShowFirstMinuteTips() {
-const params = new URLSearchParams(window.location.search);
-  const roundValue = Number(params.get('round') || params.get('matchRound') || '1');
+  const roundValue = Number(state.roundIndex || 1);
   const roundNumber = Number.isFinite(roundValue) && roundValue > 0 ? Math.floor(roundValue) : 1;
   return roundNumber === 1 && !state.minuteTipsDismissed && state.secondsElapsed < FIRST_MINUTE_SECONDS && !state.terminal;
 }
@@ -653,6 +698,126 @@ function getAvailableNyarSlotIndexes() {
     .filter((slotIndex) => !occupied.has(slotIndex));
 }
 
+function getOwnedSlotIndexesForPositionAudit(ownerName) {
+  const activations = ownerName === 'nyar' ? state.nyarActivations : state.playerActivations;
+  return [...new Set((Array.isArray(activations) ? activations : [])
+    .map((activation) => normalizeSlotIndex(activation?.slotIndex))
+    .filter((slotIndex) => slotIndex !== null))]
+    .sort((left, right) => left - right);
+}
+
+
+function normalizeElementKeyForPositionAudit(elementValue) {
+  const key = String(elementValue ?? '').trim().toUpperCase();
+  return ['H', 'F', 'S', 'C', 'B'].includes(key) ? key : null;
+}
+
+function makePositionAuditMove(slotValue, elementValue, source, ownerName) {
+  const slotIndex = normalizeSlotIndex(slotValue);
+  if (slotIndex === null) return null;
+  const ownedSlots = getOwnedSlotIndexesForPositionAudit(ownerName);
+  if (!ownedSlots.includes(slotIndex)) return null;
+  return {
+    slotIndex,
+    elementKey: normalizeElementKeyForPositionAudit(elementValue),
+    source
+  };
+}
+
+function getLastOwnedMoveForPositionAudit(ownerName) {
+  const owner = ownerName === 'nyar' ? 'nyar' : 'player';
+
+  if (owner === 'player') {
+    const confirmedMove = makePositionAuditMove(
+      state.confirmedSlotIndex,
+      state.confirmedElementKey,
+      'current_confirmed_player_slot',
+      owner
+    );
+    if (confirmedMove) return confirmedMove;
+  }
+
+  if (owner === 'nyar') {
+    const activeNyarMove = makePositionAuditMove(
+      state.nyarSlotIndex,
+      state.nyarElementKey,
+      'current_nyar_runtime_slot',
+      owner
+    );
+    if (activeNyarMove) return activeNyarMove;
+  }
+
+  for (let index = state.scoreLedger.length - 1; index >= 0; index -= 1) {
+    const entry = state.scoreLedger[index] || {};
+    if (String(entry.actor || '').toLowerCase() !== owner) continue;
+    const ledgerMove = makePositionAuditMove(
+      entry.slotIndex,
+      entry.elementKey,
+      'score_ledger',
+      owner
+    );
+    if (ledgerMove) return ledgerMove;
+  }
+
+  const activations = owner === 'nyar' ? state.nyarActivations : state.playerActivations;
+  for (let index = activations.length - 1; index >= 0; index -= 1) {
+    const activation = activations[index] || {};
+    const activationMove = makePositionAuditMove(
+      activation.slotIndex,
+      activation.elementKey,
+      'visual_activations',
+      owner
+    );
+    if (activationMove) return activationMove;
+  }
+
+  return null;
+}
+
+function makeOwnedSlotsFallbackMoveForPositionAudit(ownedSlots = [], source = 'owned_slots_fallback') {
+  if (!Array.isArray(ownedSlots) || ownedSlots.length === 0) return null;
+  for (let index = ownedSlots.length - 1; index >= 0; index -= 1) {
+    const slotIndex = normalizeSlotIndex(ownedSlots[index]);
+    if (slotIndex !== null) {
+      return {
+        slotIndex,
+        elementKey: null,
+        source
+      };
+    }
+  }
+  return null;
+}
+
+function createNyarPositionAwarenessAudit(candidates = [], topCandidate = null, candidateSlots = null) {
+  const availableSlots = Array.isArray(candidateSlots) && candidateSlots.length
+    ? candidateSlots
+    : getAvailableNyarSlotIndexes();
+
+  const playerOwnedSlots = getOwnedSlotIndexesForPositionAudit('player');
+  const nyarOwnedSlots = getOwnedSlotIndexesForPositionAudit('nyar');
+  const lastPlayerMove = getLastOwnedMoveForPositionAudit('player')
+    || makeOwnedSlotsFallbackMoveForPositionAudit(playerOwnedSlots, 'player_owned_slots_hard_fallback');
+  const lastNyarMove = getLastOwnedMoveForPositionAudit('nyar')
+    || makeOwnedSlotsFallbackMoveForPositionAudit(nyarOwnedSlots, 'nyar_owned_slots_hard_fallback');
+
+  return createPositionAwarenessAudit({
+    shapeId: getGithubLawShapeId(),
+    activations: state.githubLawActivations,
+    playerOwnedSlots,
+    nyarOwnedSlots,
+    emptySlots: availableSlots,
+    candidates,
+    topSlot: topCandidate?.slotIndex ?? null,
+    lastPlayerSlot: lastPlayerMove?.slotIndex ?? null,
+    lastPlayerElement: lastPlayerMove?.elementKey ?? null,
+    lastPlayerSlotSource: lastPlayerMove?.source ?? null,
+    lastNyarSlot: lastNyarMove?.slotIndex ?? null,
+    lastNyarElement: lastNyarMove?.elementKey ?? null,
+    lastNyarSlotSource: lastNyarMove?.source ?? null
+  });
+}
+
 function coerceNyarMoveToLegalEmptySlot(move) {
   const availableSlots = getAvailableNyarSlotIndexes();
   if (availableSlots.length === 0) return null;
@@ -699,6 +864,36 @@ function isCgtNyarRuntimeFlagEnabled() {
   }
 }
 
+
+function isPositionBlendLiveEnabled() {
+  try {
+    const params = new URLSearchParams(window.location.search);
+    const value = String(params.get('posBlend') ?? '').trim().toLowerCase();
+    return !(value === '0' || value === 'false' || value === 'off' || value === 'shadow');
+  } catch (error) {
+    return true;
+  }
+}
+
+function isNyarR2LiveBoundedActivationFlagEnabled() {
+  try {
+    const params = new URLSearchParams(window.location.search);
+    const value = String(params.get('nyarR2Live') ?? '').trim().toLowerCase();
+    return value === '1' || value === 'true' || value === 'on' || value === 'bounded';
+  } catch (error) {
+    return false;
+  }
+}
+
+function sameNyarCandidate(left = {}, right = {}) {
+  return Number(left?.slotIndex) === Number(right?.slotIndex) && String(left?.elementKey ?? '') === String(right?.elementKey ?? '');
+}
+
+function findRuntimeCandidateByBlend(candidates = [], blendCandidate = null) {
+  if (!blendCandidate) return null;
+  return (Array.isArray(candidates) ? candidates : []).find((candidate) => sameNyarCandidate(candidate, blendCandidate)) || null;
+}
+
 function getRecentPlayerElementKeysForCgtNyar() {
   if (!Array.isArray(state.githubLawActivations)) return [];
 
@@ -709,15 +904,80 @@ function getRecentPlayerElementKeysForCgtNyar() {
     .slice(-6);
 }
 const CYCLUS_CGT_NYAR_RUNTIME_RECEIPT = 'CB-06-MATH-02C-default-cgt-nyar-bridge';
+const CYCLUS_NYAR_RELATIONAL_CLOSURE_AUDIT_RECEIPT = 'CB-06-NYAR-R2E-live-flag-outcome-comparison';
+
+function createNyarR2EOutcomeReceiptBridge(details = {}) {
+  const source = details?.relationalCoreConsolidationAudit
+    || details?.relationalClosureAudit
+    || details
+    || {};
+  const outcomeComparisonSnapshot = source.outcomeComparisonSnapshot
+    || source.effectProofSnapshot
+    || null;
+  const outcomeComparisonMatrixSnapshot = source.outcomeComparisonMatrixSnapshot
+    || source.effectProofMatrixSnapshot
+    || null;
+
+  return {
+    outcomeComparisonSnapshot,
+    effectProofSnapshot: outcomeComparisonSnapshot,
+    outcomeComparisonMatrixSnapshot,
+    effectProofMatrixSnapshot: outcomeComparisonMatrixSnapshot,
+    outcomeComparisonScenarioCount: outcomeComparisonMatrixSnapshot?.scenarioCount ?? source.outcomeComparisonScenarioCount ?? null,
+    outcomeComparisonActivationAppliedCount: outcomeComparisonMatrixSnapshot?.activationAppliedCount ?? source.outcomeComparisonActivationAppliedCount ?? null,
+    outcomeComparisonImprovedCount: outcomeComparisonMatrixSnapshot?.improvedCount ?? source.outcomeComparisonImprovedCount ?? null,
+    outcomeComparisonHarmedCount: outcomeComparisonMatrixSnapshot?.harmedCount ?? source.outcomeComparisonHarmedCount ?? null,
+    outcomeComparisonNeutralOrBlockedCount: outcomeComparisonMatrixSnapshot?.neutralOrBlockedCount ?? source.outcomeComparisonNeutralOrBlockedCount ?? null,
+    outcomeComparisonFailedExpectationCount: outcomeComparisonMatrixSnapshot?.failedExpectationCount ?? source.outcomeComparisonFailedExpectationCount ?? null,
+    outcomeComparisonPass: outcomeComparisonMatrixSnapshot?.outcomeComparisonPass ?? source.outcomeComparisonPass ?? null,
+    appliedRelationalOutcomeDelta: outcomeComparisonSnapshot?.appliedRelationalOutcomeDelta ?? source.appliedRelationalOutcomeDelta ?? null,
+    potentialRelationalOutcomeDelta: outcomeComparisonSnapshot?.potentialRelationalOutcomeDelta ?? source.potentialRelationalOutcomeDelta ?? null,
+    relationalOutcomeEffectClass: outcomeComparisonSnapshot?.effectClass ?? source.relationalOutcomeEffectClass ?? null
+  };
+}
+
+function writeNyarRelationalClosureAuditReceipt(details = {}) {
+  try {
+    const outcomeBridge = createNyarR2EOutcomeReceiptBridge(details);
+    const receipt = {
+      phaseId: CYCLUS_NYAR_RELATIONAL_CLOSURE_AUDIT_RECEIPT,
+      enabled: true,
+      auditOnly: true,
+      href: window.location.href,
+      timestamp: new Date().toISOString(),
+      ...details,
+      ...outcomeBridge,
+      phaseId: CYCLUS_NYAR_RELATIONAL_CLOSURE_AUDIT_RECEIPT,
+      auditOnly: true
+    };
+
+    window.__CYCLUS_NYAR_RELATIONAL_CLOSURE_AUDIT_RECEIPT__ = receipt;
+    window.__CYCLUS_NYAR_RELATIONAL_CORE_CONSOLIDATION_RECEIPT__ = receipt;
+    document.documentElement.dataset.nyarRelationalClosureAudit = '1';
+    document.documentElement.dataset.nyarRelationalCoreConsolidation = '1';
+
+    return receipt;
+  } catch (error) {
+    return null;
+  }
+}
 
 function writeCgtNyarRuntimeReceipt(details = {}) {
   try {
+    const outcomeBridge = createNyarR2EOutcomeReceiptBridge(details);
     const receipt = {
       phaseId: CYCLUS_CGT_NYAR_RUNTIME_RECEIPT,
       enabled: isCgtNyarRuntimeFlagEnabled(),
       href: window.location.href,
       timestamp: new Date().toISOString(),
-      ...details
+      ...details,
+      ...outcomeBridge,
+      relationalCoreOutcomeComparisonPass: outcomeBridge.outcomeComparisonPass,
+      relationalCoreOutcomeImprovedCount: outcomeBridge.outcomeComparisonImprovedCount,
+      relationalCoreOutcomeHarmedCount: outcomeBridge.outcomeComparisonHarmedCount,
+      relationalCoreAppliedOutcomeDelta: outcomeBridge.appliedRelationalOutcomeDelta,
+      relationalCorePotentialOutcomeDelta: outcomeBridge.potentialRelationalOutcomeDelta,
+      relationalCoreOutcomeEffectClass: outcomeBridge.relationalOutcomeEffectClass
     };
 
     window.__CYCLUS_CGT_NYAR_RUNTIME_RECEIPT__ = receipt;
@@ -780,33 +1040,204 @@ function getBestNyarTacticalMove({ candidateSlots = null, noteKey = 'nyarContest
       });
 
     const topCandidate = candidates[0];
+    const rawPositionAwareness = createNyarPositionAwarenessAudit(candidates, topCandidate, slots);
+    const positionBlendLiveEnabled = isPositionBlendLiveEnabled();
+    const positionBlend = createLiveBoundedPositionBlend({
+      candidates,
+      positionAwareness: rawPositionAwareness,
+      cap: 0.14,
+      minScore: 0.1,
+      maxPredictiveGap: 0.14,
+      minShadowGain: 0.03,
+      minLivePositionScore: 0.18,
+      enabled: positionBlendLiveEnabled,
+      optOut: !positionBlendLiveEnabled
+    });
+    const positionAwareness = {
+      ...rawPositionAwareness,
+      positionBlend,
+      shadowPositionBlend: positionBlend
+    };
+    const positionByCandidateKey = new Map((positionAwareness.candidateAudits || [])
+      .map((audit) => [`${audit.slotIndex}:${audit.elementKey}`, audit]));
+    const positionBlendByCandidateKey = new Map((positionBlend.candidateBlends || [])
+      .map((blend) => [`${blend.slotIndex}:${blend.elementKey}`, blend]));
+    const selectedCandidate = findRuntimeCandidateByBlend(candidates, positionBlend.selectedCandidate) || topCandidate;
+    const selectedPositionBlend = positionBlendByCandidateKey.get(`${selectedCandidate?.slotIndex}:${selectedCandidate?.elementKey}`) || null;
+    const nyarR2LiveBoundedActivationFlag = isNyarR2LiveBoundedActivationFlagEnabled();
+    const nyarR2DefaultCandidateFlag =
+      new URLSearchParams(window.location.search).get('nyarR2DefaultCandidate') === '1';
+    const relationalClosureAudit = createNyarRelationalClosureAudit({
+      shapeId: getGithubLawShapeId(),
+      activations: state.githubLawActivations,
+      playerOwnedSlots: getOwnedSlotIndexesForPositionAudit('player'),
+      nyarOwnedSlots: getOwnedSlotIndexesForPositionAudit('nyar'),
+      emptySlots: slots,
+      candidates,
+      originalTopCandidate: selectedCandidate,
+      includeOutcomeComparisonMatrixSnapshot: true,
+      liveBoundedActivationFlag: nyarR2LiveBoundedActivationFlag,
+      defaultCandidateActivationFlag: nyarR2DefaultCandidateFlag
+    });
+    const relationalActivationCandidateEnabled = Boolean(
+      relationalClosureAudit.readyForLiveBounded || relationalClosureAudit.defaultCandidateEnabled
+    );
+    const relationalBoundedCandidate = relationalActivationCandidateEnabled
+      ? findRuntimeCandidateByBlend(candidates, relationalClosureAudit.boundedRelationalCandidate)
+      : null;
+    const finalSelectedCandidate = relationalBoundedCandidate || selectedCandidate;
+    const selectedPositionBlendFinal = positionBlendByCandidateKey.get(`${finalSelectedCandidate?.slotIndex}:${finalSelectedCandidate?.elementKey}`) || null;
+    writeNyarRelationalClosureAuditReceipt(relationalClosureAudit);
 
     writeCgtNyarRuntimeReceipt({
       candidateCount: candidates.length,
-      topElement: topCandidate?.elementKey ?? null,
-      topSlot: topCandidate?.slotIndex ?? null,
-      aiScore: Number.isFinite(topCandidate?.aiScore) ? topCandidate.aiScore : null,
-      predictiveScore: Number.isFinite(topCandidate?.predictiveScore) ? topCandidate.predictiveScore : null,
-      cgtNyarPredictive: Boolean(topCandidate?.cgtNyar),
-      cgtNyarTacticalSource: topCandidate?.cgtNyar ? 'cgt_nyar_predictive_adapter' : null,
-      candidateOrder: candidates.slice(0, 5).map((candidate) => ({
-        mediationScore: Number.isFinite(candidate.cgtNyar?.mediationScore) ? candidate.cgtNyar.mediationScore : null,
-        mediationGate: Number.isFinite(candidate.cgtNyar?.mediationGate) ? candidate.cgtNyar.mediationGate : null,
-        collapseMediationGuard: Number.isFinite(candidate.cgtNyar?.collapseMediationGuard) ? candidate.cgtNyar.collapseMediationGuard : null,
-        recoveryMediationGuard: Number.isFinite(candidate.cgtNyar?.recoveryMediationGuard) ? candidate.cgtNyar.recoveryMediationGuard : null,
-        roleSpecificMediationGate: Number.isFinite(candidate.cgtNyar?.roleSpecificMediationGate) ? candidate.cgtNyar.roleSpecificMediationGate : null,
-        effectiveMediationScore: Number.isFinite(candidate.cgtNyar?.effectiveMediationScore) ? candidate.cgtNyar.effectiveMediationScore : null,
-        mediationCenter: candidate.cgtNyar?.mediation?.centerElement ?? null,
-        mediationMatched: candidate.cgtNyar?.mediation?.matched === true,
-        elementKey: candidate.elementKey,
-        slotIndex: candidate.slotIndex,
-        aiScore: Number.isFinite(candidate.aiScore) ? candidate.aiScore : null,
-        predictiveScore: Number.isFinite(candidate.predictiveScore) ? candidate.predictiveScore : null,
-        cgtNyarPredictive: Boolean(candidate.cgtNyar)
-      }))
+      topElement: finalSelectedCandidate?.elementKey ?? null,
+      topSlot: finalSelectedCandidate?.slotIndex ?? null,
+      originalTopElement: topCandidate?.elementKey ?? null,
+      originalTopSlot: topCandidate?.slotIndex ?? null,
+      cgtBaselineElement: selectedCandidate?.elementKey ?? null,
+      cgtBaselineSlot: selectedCandidate?.slotIndex ?? null,
+      liveBoundedActivationFlag: nyarR2LiveBoundedActivationFlag,
+      liveBoundedActivationApplied: Boolean(relationalClosureAudit.liveBoundedActivationEnabled),
+      liveBoundedActivationSource: relationalClosureAudit.liveBoundedActivationEnabled ? 'r2d_three_gate_bounded_candidate' : 'current_cgt_or_position_blend',
+      defaultCandidateFlag: relationalClosureAudit.defaultCandidateFlag,
+      defaultCandidateEnabled: relationalClosureAudit.defaultCandidateEnabled,
+      defaultCandidateApplied: relationalClosureAudit.defaultCandidateApplied,
+      defaultCandidateSource: relationalClosureAudit.defaultCandidateSource,
+      defaultCandidateDecisionSignature: relationalClosureAudit.defaultCandidateDecisionSignature,
+      defaultCandidateOutcomeEffectClass: relationalClosureAudit.defaultCandidateOutcomeEffectClass,
+      defaultCandidateAppliedDelta: relationalClosureAudit.defaultCandidateAppliedDelta,
+      defaultCandidateGlobalActivationStillFalse: relationalClosureAudit.defaultCandidateGlobalActivationStillFalse,
+      effectiveDecisionSource: relationalClosureAudit.effectiveDecisionSource,
+      effectiveDecisionSignature: relationalClosureAudit.effectiveDecisionSignature,
+      selectedByPositionBlend: Boolean(positionBlend.blendAppliedToDecision),
+      selectedPositionAdjustedScore: selectedPositionBlendFinal?.positionAdjustedScore ?? selectedPositionBlend?.positionAdjustedScore ?? null,
+      aiScore: Number.isFinite(finalSelectedCandidate?.aiScore) ? finalSelectedCandidate.aiScore : null,
+      predictiveScore: Number.isFinite(finalSelectedCandidate?.predictiveScore) ? finalSelectedCandidate.predictiveScore : null,
+      cgtNyarPredictive: Boolean(finalSelectedCandidate?.cgtNyar),
+      cgtNyarTacticalSource: finalSelectedCandidate?.cgtNyar ? 'cgt_nyar_predictive_adapter' : null,
+      positionAwareness,
+      positionBlend,
+      shadowPositionBlend: positionBlend,
+      positionBlendPhaseId: positionBlend.phaseId,
+      wouldPositionChange: positionBlend.wouldPositionChange,
+      positionBlendMode: positionBlend.mode,
+      positionBlendAppliedToDecision: Boolean(positionBlend.blendAppliedToDecision),
+      relationalClosureAudit,
+      relationalCoreConsolidationAudit: relationalClosureAudit,
+      relationalClosureAuditPhaseId: relationalClosureAudit.phaseId,
+      relationalCoreConsolidationPhaseId: relationalClosureAudit.phaseId,
+      relationalClosureWouldChangeDecision: relationalClosureAudit.wouldChangeDecision,
+      relationalCoreRawWouldChangeDecision: relationalClosureAudit.rawWouldChangeDecision,
+      relationalCoreReadyForBoundedLiveCandidate: relationalClosureAudit.readyForBoundedLiveCandidate,
+      relationalCoreReadyForLiveBounded: relationalClosureAudit.readyForLiveBounded,
+      relationalCoreLiveBoundedActivationFlag: relationalClosureAudit.liveBoundedActivationFlag,
+      relationalCoreLiveBoundedActivationEnabled: relationalClosureAudit.liveBoundedActivationEnabled,
+      relationalCoreLiveBoundedDecisionSignature: relationalClosureAudit.liveBoundedDecisionSignature,
+      relationalCoreSelectedCandidateChanged: relationalClosureAudit.selectedCandidateUnchanged === false,
+      relationalCoreOutcomeComparisonPass: relationalClosureAudit.outcomeComparisonPass,
+      relationalCoreOutcomeImprovedCount: relationalClosureAudit.outcomeComparisonImprovedCount,
+      relationalCoreOutcomeHarmedCount: relationalClosureAudit.outcomeComparisonHarmedCount,
+      relationalCoreAppliedOutcomeDelta: relationalClosureAudit.appliedRelationalOutcomeDelta,
+      relationalCorePotentialOutcomeDelta: relationalClosureAudit.potentialRelationalOutcomeDelta,
+      relationalCoreOutcomeEffectClass: relationalClosureAudit.relationalOutcomeEffectClass,
+      relationalCoreTopElement: relationalClosureAudit.relationalTopCandidate?.elementKey ?? null,
+      relationalCoreTopSlot: relationalClosureAudit.relationalTopCandidate?.slotIndex ?? null,
+      relationalCoreBoundedElement: relationalClosureAudit.boundedRelationalCandidate?.elementKey ?? null,
+      relationalCoreBoundedSlot: relationalClosureAudit.boundedRelationalCandidate?.slotIndex ?? null,
+      relationalClosureTopElement: relationalClosureAudit.relationalTopCandidate?.elementKey ?? null,
+      relationalClosureTopSlot: relationalClosureAudit.relationalTopCandidate?.slotIndex ?? null,
+      fullCandidateOrder: candidates.map((candidate) => {
+        const positionAudit = positionByCandidateKey.get(`${candidate.slotIndex}:${candidate.elementKey}`) || null;
+        const positionBlendAudit = positionBlendByCandidateKey.get(`${candidate.slotIndex}:${candidate.elementKey}`) || null;
+        return {
+          mediationScore: Number.isFinite(candidate.cgtNyar?.mediationScore) ? candidate.cgtNyar.mediationScore : null,
+          mediationGate: Number.isFinite(candidate.cgtNyar?.mediationGate) ? candidate.cgtNyar.mediationGate : null,
+          collapseMediationGuard: Number.isFinite(candidate.cgtNyar?.collapseMediationGuard) ? candidate.cgtNyar.collapseMediationGuard : null,
+          recoveryMediationGuard: Number.isFinite(candidate.cgtNyar?.recoveryMediationGuard) ? candidate.cgtNyar.recoveryMediationGuard : null,
+          roleSpecificMediationGate: Number.isFinite(candidate.cgtNyar?.roleSpecificMediationGate) ? candidate.cgtNyar.roleSpecificMediationGate : null,
+          effectiveMediationScore: Number.isFinite(candidate.cgtNyar?.effectiveMediationScore) ? candidate.cgtNyar.effectiveMediationScore : null,
+          mediationCenter: candidate.cgtNyar?.mediation?.centerElement ?? null,
+          mediationMatched: candidate.cgtNyar?.mediation?.matched === true,
+          elementKey: candidate.elementKey,
+          slotIndex: candidate.slotIndex,
+          aiScore: Number.isFinite(candidate.aiScore) ? candidate.aiScore : null,
+          predictiveScore: Number.isFinite(candidate.predictiveScore) ? candidate.predictiveScore : null,
+          cgtNyarPredictive: Boolean(candidate.cgtNyar),
+          positionScore: positionAudit?.positionScore ?? null,
+          positionReasons: positionAudit?.positionReasons ?? [],
+          positionBoost: positionBlendAudit?.positionBoost ?? 0,
+          positionAdjustedScore: positionBlendAudit?.positionAdjustedScore ?? null,
+          positionBlendEligible: positionBlendAudit?.positionBlendEligible ?? false,
+          positionBlendReasons: positionBlendAudit?.positionBlendReasons ?? [],
+          wouldBePositionTop: positionBlend.shadowTopCandidate
+            ? positionBlend.shadowTopCandidate.slotIndex === candidate.slotIndex && positionBlend.shadowTopCandidate.elementKey === candidate.elementKey
+            : false,
+          selectedByPositionBlend: Boolean(positionBlend.blendAppliedToDecision && selectedCandidate && selectedCandidate.slotIndex === candidate.slotIndex && selectedCandidate.elementKey === candidate.elementKey),
+          positionAdjusted: Boolean(positionBlend.blendAppliedToDecision && selectedCandidate && selectedCandidate.slotIndex === candidate.slotIndex && selectedCandidate.elementKey === candidate.elementKey),
+          distanceToLastPlayerSlot: positionAudit?.distanceToLastPlayerSlot ?? null,
+          adjacentToLastPlayerSlot: positionAudit?.adjacentToLastPlayerSlot ?? null,
+          lastPlayerSlot: positionAudit?.lastPlayerSlot ?? null,
+          lastPlayerElement: positionAudit?.lastPlayerElement ?? null,
+          lastPlayerSlotSource: positionAudit?.lastPlayerSlotSource ?? null,
+          distanceToLastNyarSlot: positionAudit?.distanceToLastNyarSlot ?? null,
+          lastNyarSlot: positionAudit?.lastNyarSlot ?? null,
+          lastNyarElement: positionAudit?.lastNyarElement ?? null,
+          lastNyarSlotSource: positionAudit?.lastNyarSlotSource ?? null,
+          adjacentToPlayer: positionAudit?.adjacentToPlayer ?? null,
+          adjacentToNyar: positionAudit?.adjacentToNyar ?? null,
+          blocksPlayerExpansion: positionAudit?.blocksPlayerExpansion ?? null,
+          extendsNyarStructure: positionAudit?.extendsNyarStructure ?? null,
+          contestsHotZone: positionAudit?.contestsHotZone ?? null
+        };
+      }),
+      candidateOrder: candidates.slice(0, 5).map((candidate) => {
+        const positionAudit = positionByCandidateKey.get(`${candidate.slotIndex}:${candidate.elementKey}`) || null;
+        const positionBlendAudit = positionBlendByCandidateKey.get(`${candidate.slotIndex}:${candidate.elementKey}`) || null;
+        return {
+          mediationScore: Number.isFinite(candidate.cgtNyar?.mediationScore) ? candidate.cgtNyar.mediationScore : null,
+          mediationGate: Number.isFinite(candidate.cgtNyar?.mediationGate) ? candidate.cgtNyar.mediationGate : null,
+          collapseMediationGuard: Number.isFinite(candidate.cgtNyar?.collapseMediationGuard) ? candidate.cgtNyar.collapseMediationGuard : null,
+          recoveryMediationGuard: Number.isFinite(candidate.cgtNyar?.recoveryMediationGuard) ? candidate.cgtNyar.recoveryMediationGuard : null,
+          roleSpecificMediationGate: Number.isFinite(candidate.cgtNyar?.roleSpecificMediationGate) ? candidate.cgtNyar.roleSpecificMediationGate : null,
+          effectiveMediationScore: Number.isFinite(candidate.cgtNyar?.effectiveMediationScore) ? candidate.cgtNyar.effectiveMediationScore : null,
+          mediationCenter: candidate.cgtNyar?.mediation?.centerElement ?? null,
+          mediationMatched: candidate.cgtNyar?.mediation?.matched === true,
+          elementKey: candidate.elementKey,
+          slotIndex: candidate.slotIndex,
+          aiScore: Number.isFinite(candidate.aiScore) ? candidate.aiScore : null,
+          predictiveScore: Number.isFinite(candidate.predictiveScore) ? candidate.predictiveScore : null,
+          cgtNyarPredictive: Boolean(candidate.cgtNyar),
+          positionScore: positionAudit?.positionScore ?? null,
+          positionReasons: positionAudit?.positionReasons ?? [],
+          positionBoost: positionBlendAudit?.positionBoost ?? 0,
+          positionAdjustedScore: positionBlendAudit?.positionAdjustedScore ?? null,
+          positionBlendEligible: positionBlendAudit?.positionBlendEligible ?? false,
+          positionBlendReasons: positionBlendAudit?.positionBlendReasons ?? [],
+          wouldBePositionTop: positionBlend.shadowTopCandidate
+            ? positionBlend.shadowTopCandidate.slotIndex === candidate.slotIndex && positionBlend.shadowTopCandidate.elementKey === candidate.elementKey
+            : false,
+          selectedByPositionBlend: Boolean(positionBlend.blendAppliedToDecision && selectedCandidate && selectedCandidate.slotIndex === candidate.slotIndex && selectedCandidate.elementKey === candidate.elementKey),
+          positionAdjusted: Boolean(positionBlend.blendAppliedToDecision && selectedCandidate && selectedCandidate.slotIndex === candidate.slotIndex && selectedCandidate.elementKey === candidate.elementKey),
+          distanceToLastPlayerSlot: positionAudit?.distanceToLastPlayerSlot ?? null,
+          adjacentToLastPlayerSlot: positionAudit?.adjacentToLastPlayerSlot ?? null,
+          lastPlayerSlot: positionAudit?.lastPlayerSlot ?? null,
+          lastPlayerElement: positionAudit?.lastPlayerElement ?? null,
+          lastPlayerSlotSource: positionAudit?.lastPlayerSlotSource ?? null,
+          distanceToLastNyarSlot: positionAudit?.distanceToLastNyarSlot ?? null,
+          lastNyarSlot: positionAudit?.lastNyarSlot ?? null,
+          lastNyarElement: positionAudit?.lastNyarElement ?? null,
+          lastNyarSlotSource: positionAudit?.lastNyarSlotSource ?? null,
+          adjacentToPlayer: positionAudit?.adjacentToPlayer ?? null,
+          adjacentToNyar: positionAudit?.adjacentToNyar ?? null,
+          blocksPlayerExpansion: positionAudit?.blocksPlayerExpansion ?? null,
+          extendsNyarStructure: positionAudit?.extendsNyarStructure ?? null,
+          contestsHotZone: positionAudit?.contestsHotZone ?? null
+        };
+      })
     });
 
-    return createNyarTacticalMoveFromCandidate(topCandidate, noteKey);
+    return createNyarTacticalMoveFromCandidate(finalSelectedCandidate, noteKey);
   } catch (error) {
     writeCgtNyarRuntimeReceipt({
       failed: true,
@@ -983,6 +1414,7 @@ function finalizeRoundAndScheduleResults(endedBy, reason = 'roundComplete') {
   state.pendingNyarCounterMove = null;
   state.pendingNyarDueAt = null;
   state.pendingNyarRemainingMs = null;
+  removeSamePageResultsOverlay();
   window.clearTimeout(state.nyarAutoHandle);
   state.nyarAutoHandle = null;
 
@@ -1026,12 +1458,12 @@ function freezeTerminalMatchScoreForHud(endedBy) {
       createTerminalRoundResultForMatchScore(endedBy)
     );
 
-    updateScores();
+    updateScores({ reason: 'round_score_frozen' });
 
     return state.matchScore;
   } catch (error) {
     console.warn('[CB-06-F-08C MATCH SCORE FREEZE FAILED]', error);
-    updateScores();
+    updateScores({ reason: 'round_score_freeze_failed' });
     return state.matchScore;
   }
 }
@@ -1114,7 +1546,7 @@ function activatePlayerElement(detail) {
   state.pendingNyarCounterMove = nyarMove;
   state.genome = clamp(state.genome + genomeDeltaForOutcome(outcome.outcomeType), NYAR_WIN_THRESHOLD, PLAYER_WIN_THRESHOLD);
   state.seedIntegrity = clamp(state.seedIntegrity + seedDeltaForOutcome(outcome.outcomeType), 0, 1);
-  updateScores();
+  updateScores({ reason: 'player_activation' });
   updateElementLabel(detail.name);
   updateControlVisuals();
   renderApprovedShapeSurface();
@@ -1219,7 +1651,7 @@ function runNyarAutomaticTurn(reason = 'turnStart') {
   state.genome = clamp(state.genome - 0.030 - nyarGain * 0.003, NYAR_WIN_THRESHOLD, PLAYER_WIN_THRESHOLD);
   state.seedIntegrity = clamp(state.seedIntegrity - 0.025, 0, 1);
 
-  updateScores();
+  updateScores({ reason: 'nyar_activation' });
   updateElementLabel(elementDef.name);
   updateControlVisuals();
   renderApprovedShapeSurface();
@@ -1279,7 +1711,299 @@ function playTone(frequency, duration, gainValue) {
 }
 
 
-function goToResults(reason = 'roundComplete') {
+
+function getSafeDisplayMatchScores() {
+  const matchPlayer = Number(state.matchScore?.playerMatchScore);
+  const matchNyar = Number(state.matchScore?.nyarMatchScore);
+
+  if (Number.isFinite(matchPlayer) && Number.isFinite(matchNyar)) {
+    return { player: matchPlayer, nyar: matchNyar };
+  }
+
+  return { player: 50, nyar: 50 };
+}
+
+function getAllowedResultsShapeChoices() {
+  const segmentedUnlocked = hasPlayerWonFullMatch();
+  return RESULTS_SHAPE_CHOICES.filter((shape) =>
+    shape.family === 'star_cluster_family' || segmentedUnlocked
+  );
+}
+
+function pickNyarNextShapeFromOverlay(currentShapeId, nextRoundIndex) {
+  const allowed = getAllowedResultsShapeChoices();
+  const nonRepeating = allowed.filter((shape) => shape.id !== currentShapeId);
+  const pool = nonRepeating.length ? nonRepeating : allowed;
+  const displayScores = getSafeDisplayMatchScores();
+  const seed = Math.abs(
+    (Number(nextRoundIndex) || 1) * 17 +
+    (Number(displayScores.player) || 50) * 3 +
+    (Number(displayScores.nyar) || 50) * 5 +
+    (Number(state.moveCount) || 0)
+  );
+  return pool[seed % pool.length]?.id || DEFAULT_SHAPE_ID;
+}
+
+function removeSamePageResultsOverlay() {
+  const existing = document.getElementById('cyclusHexPlaySamePageResultsOverlay');
+  if (existing) existing.remove();
+  state.resultsOverlayOpen = false;
+}
+
+function writeSamePageResultsOverlayReceipt(details = {}) {
+  const receipt = Object.freeze({
+    phaseId: CYCLUS_LR_SAFE_RESULTS_OVERLAY_PHASE_ID,
+    samePageResultsOverlay: true,
+    preserveAcceptedBackgrounds: true,
+    shapeResultsHubBackgroundUntouched: true,
+    playBackgroundUntouched: true,
+    sharedBackgroundUntouched: true,
+    floorRendererUntouched: true,
+    noHexFloorReplacement: true,
+    noBackgroundCssPatch: true,
+    avoidsShapeResultsHubReload: true,
+    fullPageReload: false,
+    timestamp: new Date().toISOString(),
+    ...details
+  });
+
+  window.CYCLUS_HEX_PLAY_RESULTS_OVERLAY_RECEIPT = receipt;
+  return receipt;
+}
+
+function writeSamePageResultsOverlayHandoffReceipt(details = {}) {
+  const receipt = Object.freeze({
+    phaseId: 'CB-06-LR-03B-safe-same-page-round-handoff',
+    samePageResultsOverlay: true,
+    preserveAcceptedBackgrounds: true,
+    shapeResultsHubBackgroundUntouched: true,
+    playBackgroundUntouched: true,
+    sharedBackgroundUntouched: true,
+    floorRendererUntouched: true,
+    noHexFloorReplacement: true,
+    noBackgroundCssPatch: true,
+    reusedPlayDom: true,
+    rebuiltPage: false,
+    reusedHexFloor: true,
+    fullPageReload: false,
+    timestamp: new Date().toISOString(),
+    ...details
+  });
+
+  window.CYCLUS_HEX_PLAY_RESULTS_OVERLAY_HANDOFF_RECEIPT = receipt;
+  return receipt;
+}
+
+function updateUrlForSamePageRoundHandoff({ shapeId, nextRoundIndex, nextStarter, chosenBy }) {
+  try {
+    const params = new URLSearchParams(window.location.search);
+    params.set('shape', String(shapeId));
+    params.set('round', String(nextRoundIndex));
+    params.set('starter', nextStarter);
+    params.set('chosenBy', chosenBy);
+    params.set('fromResultsOverlay', '1');
+    params.set('fromResultsHub', '1');
+    const displayScores = getSafeDisplayMatchScores();
+    params.set('playerMatchScore', String(displayScores.player));
+    params.set('nyarMatchScore', String(displayScores.nyar));
+    params.set('score', String(displayScores.player));
+    params.set('playerScore', String(displayScores.player));
+    params.set('nyarScore', String(displayScores.nyar));
+    params.set('lang', state.lang);
+    if (hasPlayerWonFullMatch()) {
+      params.set('continueAfterMatchWin', '1');
+      params.set('matchWin', '1');
+      params.set('unlockSegmented', '1');
+    } else {
+      params.delete('continueAfterMatchWin');
+      params.delete('matchWin');
+      params.delete('unlockSegmented');
+    }
+    window.history.replaceState(null, '', `${window.location.pathname}?${params.toString()}`);
+  } catch (error) {
+    console.warn('[CB-06-LR-03 URL HANDOFF FAILED]', error);
+  }
+}
+
+function startNextRoundFromSamePageResultsOverlay(shapeId, { chosenBy = 'player', nextStarter = 'player' } = {}) {
+  const displayScoresForSegmentedUnlock = getSafeDisplayMatchScores();
+  const segmentedUnlockParams = new URLSearchParams();
+  if (hasPlayerWonFullMatch()) {
+    segmentedUnlockParams.set('continueAfterMatchWin', '1');
+    segmentedUnlockParams.set('matchWin', '1');
+    segmentedUnlockParams.set('unlockSegmented', '1');
+    segmentedUnlockParams.set('playerMatchScore', String(displayScoresForSegmentedUnlock.player));
+    segmentedUnlockParams.set('nyarMatchScore', String(displayScoresForSegmentedUnlock.nyar));
+  }
+  const safeShapeId = normalizeRequestedShapeForMatchUnlock(shapeId, segmentedUnlockParams);
+  const nextRoundIndex = Math.max(1, Number(state.roundIndex || 1) + 1);
+  const oldShapeId = state.activeShapeId;
+  const safeStarter = nextStarter === 'nyar' ? 'nyar' : 'player';
+
+  window.clearTimeout(state.autoResultHandle);
+  window.clearTimeout(state.nyarAutoHandle);
+  state.autoResultHandle = null;
+  state.nyarAutoHandle = null;
+
+  removeSamePageResultsOverlay();
+
+  state.shapeHistory = [...(state.shapeHistory || []), oldShapeId];
+  state.activeShapeId = safeShapeId;
+  state.activeElementKey = null;
+  state.playerScore = 0;
+  state.nyarScore = 0;
+  resetGithubLawRoundState();
+  state.secondsElapsed = 0;
+  state.firstMoveTime = null;
+  state.minuteTipsDismissed = nextRoundIndex !== 1;
+  state.paused = false;
+  state.menuOpen = false;
+  state.activeSlotIndex = null;
+  state.confirmedSlotIndex = null;
+  state.confirmedElementKey = null;
+  state.playerActivations = [];
+  state.nyarActivations = [];
+  state.pendingNyarCounterMove = null;
+  state.nyarSlotIndex = null;
+  state.nyarElementKey = null;
+  state.phase = safeStarter === 'nyar' ? PHASES.NYAR_RESPONDING : PHASES.PLAYER_TARGET;
+  state.roundIndex = nextRoundIndex;
+  state.moveCount = 0;
+  state.genome = STARTING_GENOME;
+  state.seedIntegrity = STARTING_SEED;
+  state.lastRoundEndedBy = null;
+  state.terminal = false;
+  state.terminalWinner = null;
+  state.lastScoringActor = null;
+  state.scoreLedger = [];
+  state.pendingNyarDueAt = null;
+  state.pendingNyarRemainingMs = null;
+
+  if (state.matchScore) {
+    state.matchScore = Object.freeze({
+      ...state.matchScore,
+      round: nextRoundIndex,
+      roundSwingApplied: false,
+      lastUpdateApplied: false
+    });
+  }
+
+  applyShapePalette(state.activeShapeId);
+  updateUrlForSamePageRoundHandoff({ shapeId: state.activeShapeId, nextRoundIndex, nextStarter: safeStarter, chosenBy });
+  state.floorDominanceSignature = null;
+  updateScores({ reason: 'same_page_round_handoff', refreshFloorDominance: true });
+  updateTimer();
+  updateFirstMinuteTips();
+  updateElementLabel();
+  updateControlVisuals();
+  renderApprovedShapeSurface();
+  queueSafeVisualCapUpdates();
+  updateStatus(safeStarter === 'nyar' ? getCopy().nyarOpensShape : getCopy().chooseTarget);
+  startTimer();
+
+  if (safeStarter === 'nyar') {
+    state.pendingNyarRemainingMs = 420;
+    state.pendingNyarDueAt = Date.now() + state.pendingNyarRemainingMs;
+    state.nyarAutoHandle = window.setTimeout(() => runNyarAutomaticTurn('turnStart'), state.pendingNyarRemainingMs);
+  }
+
+  return writeSamePageResultsOverlayHandoffReceipt({
+    nextRoundIndex,
+    oldShapeId,
+    nextShapeId: state.activeShapeId,
+    nextStarter: safeStarter,
+    chosenBy,
+    playerMatchScore: getSafeDisplayMatchScores().player,
+    nyarMatchScore: getSafeDisplayMatchScores().nyar
+  });
+}
+
+function createSamePageShapeButton(shape, nextStarter, nextChooser) {
+  const button = createNode('button', 'cyclus-hex-play-session-button', `Shape ${shape.id}`);
+  button.type = 'button';
+  button.dataset.cyclusSamePageShapeId = String(shape.id);
+  button.dataset.cyclusSamePageShapeFamily = shape.family;
+  button.addEventListener('click', () => startNextRoundFromSamePageResultsOverlay(shape.id, {
+    chosenBy: nextChooser === 'nyar' ? 'nyar-manual-review' : 'player',
+    nextStarter
+  }));
+  return button;
+}
+
+function showSamePageResultsOverlay({ reason = 'roundComplete' } = {}) {
+  removeSamePageResultsOverlay();
+
+  const displayScores = getSafeDisplayMatchScores();
+  const nextRoundIndex = Math.max(1, Number(state.roundIndex || 1) + 1);
+  const winner = state.terminalWinner || (state.playerScore >= state.nyarScore ? 'player' : 'nyar');
+  const loser = winner === 'player' ? 'nyar' : 'player';
+  const endedBy = state.lastRoundEndedBy || winner;
+  const nextStarter = resolveNextStarter(nextRoundIndex, endedBy);
+  const nextChooser = loser;
+  const copy = getCopy();
+  const allowedShapes = getAllowedResultsShapeChoices();
+
+  const overlay = createNode('section', 'cyclus-hex-play-results-overlay');
+  overlay.id = 'cyclusHexPlaySamePageResultsOverlay';
+  overlay.setAttribute('role', 'dialog');
+  overlay.setAttribute('aria-modal', 'false');
+  overlay.style.position = 'fixed';
+  overlay.style.inset = 'auto clamp(12px, 3vw, 34px) clamp(18px, 4vh, 42px) auto';
+  overlay.style.zIndex = '35';
+  overlay.style.maxWidth = 'min(520px, calc(100vw - 28px))';
+  overlay.style.pointerEvents = 'auto';
+
+  const card = createNode('article', 'cyclus-hex-play-session-card');
+  card.dataset.cyclusSamePageResultsCard = 'true';
+
+  card.appendChild(createNode('h2', null, state.lang === 'ar' ? 'نتيجة الجولة' : 'Round result'));
+  card.appendChild(createNode('p', null, `${copy.player}: ${formatScore(displayScores.player)} / ${copy.nyar}: ${formatScore(displayScores.nyar)}`));
+  card.appendChild(createNode('p', null, `${state.lang === 'ar' ? 'الفائز' : 'Winner'}: ${winner} · ${state.lang === 'ar' ? 'بادئ الجولة التالية' : 'Next starter'}: ${nextStarter}`));
+
+  const actions = createNode('div', 'cyclus-hex-play-session-actions');
+
+  if (nextChooser === 'nyar') {
+    const nyarChoice = pickNyarNextShapeFromOverlay(state.activeShapeId, nextRoundIndex);
+    const auto = createNode('button', 'cyclus-hex-play-session-button', state.lang === 'ar' ? `n’yar يختار الشكل ${nyarChoice}` : `n’yar chooses Shape ${nyarChoice}`);
+    auto.type = 'button';
+    auto.dataset.cyclusNyarAutoShapeChoice = String(nyarChoice);
+    auto.addEventListener('click', () => startNextRoundFromSamePageResultsOverlay(nyarChoice, {
+      chosenBy: 'nyar',
+      nextStarter
+    }));
+    actions.appendChild(auto);
+  }
+
+  for (const shape of allowedShapes) {
+    actions.appendChild(createSamePageShapeButton(shape, nextStarter, nextChooser));
+  }
+
+  const fallback = createNode('button', 'cyclus-hex-play-session-button cyclus-hex-play-session-button-muted', state.lang === 'ar' ? 'صفحة الأشكال الكاملة' : 'Full shapes page');
+  fallback.type = 'button';
+  fallback.addEventListener('click', () => navigateToResultsHubFallback(reason));
+  actions.appendChild(fallback);
+
+  card.appendChild(actions);
+  overlay.appendChild(card);
+  document.body.appendChild(overlay);
+  state.resultsOverlayOpen = true;
+
+  return writeSamePageResultsOverlayReceipt({
+    reason,
+    currentShapeId: state.activeShapeId,
+    nextRoundIndex,
+    winner,
+    loser,
+    endedBy,
+    nextStarter,
+    nextChooser,
+    playerMatchScore: displayScores.player,
+    nyarMatchScore: displayScores.nyar,
+    allowedShapeIds: allowedShapes.map((shape) => shape.id)
+  });
+}
+
+function navigateToResultsHubFallback(reason = 'roundComplete') {
   const displayScores = getDisplayMatchScores();
   const fullMatchWinner = getFullMatchWinner();
   const seedDestroyed = fullMatchWinner === 'nyar';
@@ -1293,6 +2017,8 @@ function goToResults(reason = 'roundComplete') {
     fromHexPlayCanvas: '1',
     reason,
     shape: String(state.activeShapeId),
+    playerMatchScore: String(displayScores.player),
+    nyarMatchScore: String(displayScores.nyar),
     score: String(displayScores.player),
     playerScore: String(displayScores.player),
     nyarScore: String(displayScores.nyar),
@@ -1337,6 +2063,7 @@ function goToResults(reason = 'roundComplete') {
     params.set('g05_layout_r2', '1');
   }
   if (hasPlayerWonFullMatch()) {
+    params.set('continueAfterMatchWin', '1');
     params.set('matchWin', '1');
     params.set('unlockSegmented', '1');
   }
@@ -1348,6 +2075,21 @@ function goToResults(reason = 'roundComplete') {
   }
 
   window.location.href = `./shape-results-hub.html?${params.toString()}`;
+}
+
+function goToResults(reason = 'roundComplete') {
+  if (state.terminal && reason !== 'menuResults') {
+    const fullMatchWinner = getFullMatchWinner();
+    if (fullMatchWinner === 'nyar') {
+      navigateToResultsHubFallback(reason);
+      return;
+    }
+
+    showSamePageResultsOverlay({ reason });
+    return;
+  }
+
+  navigateToResultsHubFallback(reason);
 }
 
 function returnToCyclus() {
@@ -1639,12 +2381,12 @@ function buildPage() {
   document.documentElement.dir = copy.dir;
 
   const floor = createNode('section', 'cyclus-hex-play-floor');
-  const svg = createSvgElement('svg');
-  svg.id = 'hexPlayFloorSvg';
-  svg.classList.add('cyclus-hex-play-floor-svg');
-  svg.setAttribute('aria-hidden', 'true');
-  svg.setAttribute('focusable', 'false');
-  floor.appendChild(svg);
+  const floorCanvas = document.createElement('canvas');
+  floorCanvas.id = 'hexPlayFloorCanvas';
+  floorCanvas.classList.add('cyclus-hex-play-floor-svg');
+  floorCanvas.setAttribute('aria-hidden', 'true');
+  floorCanvas.setAttribute('data-cyclus-accepted-floor-canvas', '1');
+  floor.appendChild(floorCanvas);
 
   const floorLight = createNode('section', 'cyclus-control-floor-light');
   floorLight.setAttribute('aria-hidden', 'true');
@@ -1677,13 +2419,13 @@ function buildPage() {
   app.appendChild(buildFirstMinuteTips(copy));
   app.appendChild(buildElementDock(activatePlayerElement));
 
-  state.cellCount = renderHexFloor(svg);
+  state.cellCount = renderHexFloor(floorCanvas);
   renderApprovedShapeSurface();
   queueSafeVisualCapUpdates();
   updateStatus(copy.chooseTarget);
 
   window.addEventListener('resize', () => {
-    state.cellCount = renderHexFloor(svg);
+    state.cellCount = renderHexFloor(floorCanvas);
     renderApprovedShapeSurface();
   queueSafeVisualCapUpdates();
   });
@@ -1693,6 +2435,7 @@ export function mountHexPlayCanvasPage() {
   state.lang = getLanguageKey();
   state.activeShapeId = getInitialShapeId();
   state.matchScore = createMatchScoreFromParams(new URLSearchParams(window.location.search));
+  state.floorDominanceSignature = null;
   state.activeElementKey = null;
   state.playerScore = 0;
   state.nyarScore = 0;
@@ -1733,7 +2476,7 @@ export function mountHexPlayCanvasPage() {
   installCb06G08bHudOpaqueCap();
   queueCb06G08bHudOpaqueCapUpdate();
   applyShapePalette(state.activeShapeId);
-  updateScores();
+  updateScores({ reason: 'mount_initial_match_score', refreshFloorDominance: true });
   updateTimer();
   updateElementLabel();
   updateControlVisuals();
@@ -1758,6 +2501,9 @@ export function mountHexPlayCanvasPage() {
     nyarScoreCounter: true,
     nyarTacticalChoiceUsesGithubLawAi: true,
     segmentedShapeRequiresMatchWin: true,
+    zeroZeroMatchScoreGuard: true,
+    matchScoreStartsAtFiftyWhenMissing: true,
+    segmentedUnlockRequiresAuthorizedPlayerMatchWin: true,
     timeCounter: true,
     adviceBelowTime: true,
     menuCard: true,
@@ -1822,95 +2568,182 @@ if (typeof window !== 'undefined') {
 
 // CB-06 pause contract note: runNyarAutomaticTurn(reason) is intentionally resumed only after explicit Resume.
 
-/* CB-06-G-06G - visual-only carried dominance baseline.
-   Reads carried URL state and maps it only to the accepted hex-gap channel.
-   It intentionally avoids score law, nyar law, starter law, unlock law,
-   old floor-light vars, network/storage, and runtime writes. */
-function applyCb06G06GGapDominanceFromCarriedParams() {
-  if (typeof window === "undefined" || typeof document === "undefined") return;
+/* CB-06-VIS-R3 - live adaptive grain dominance refresh.
+   Reuses the accepted G06G3 center-out mosaic grain spread, but binds it to
+   the live match score used by the HUD. URL params remain only an initial
+   fallback. Signature-guarded to avoid redraws on timer ticks or unchanged scores. */
+function writeCb06VisR3LiveAdaptiveGrainReceipt(dominance, tokens, metrics, details = {}) {
+  if (typeof window === "undefined") return null;
+  const receipt = Object.freeze({
+    phaseId: CYCLUS_VIS_R3_LIVE_ADAPTIVE_GRAIN_PHASE_ID,
+    playerScore: dominance.playerScore,
+    nyarScore: dominance.nyarScore,
+    scoreGap: dominance.scoreGap,
+    side: dominance.side,
+    source: dominance.source,
+    greenMeans: dominance.greenMeans,
+    blackMeans: dominance.blackMeans,
+    canvasLightDirection: tokens.canvasLightDirection,
+    visualLevel: metrics.visualLevel,
+    dominanceLevel: metrics.dominanceLevel,
+    gapLevel: metrics.gapLevel,
+    leaderLevel: metrics.leaderLevel,
+    radiusFactor: metrics.radiusFactor,
+    coverageFraction: metrics.coverageFraction,
+    minSpacing: metrics.minSpacing,
+    warnings: dominance.warnings || [],
+    timestamp: new Date().toISOString(),
+    ...details
+  });
+  window.CYCLUS_G06_FLOOR_DOMINANCE_RECEIPT = receipt;
+  window.CYCLUS_VIS_R3_LIVE_ADAPTIVE_GRAIN_RECEIPT = receipt;
+  // Compatibility while VIS-R2 is being superseded by VIS-R3.
+  window.CYCLUS_VIS_R2_FLOOR_DOMINANCE_RECEIPT = receipt;
+  return receipt;
+}
 
+function applyCb06VisR3DominanceTokensToRoot(dominance, tokens, metrics) {
   const root = document.documentElement;
-  const params = new URLSearchParams(window.location.search);
-  const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
-
-  const readNumber = (...keys) => {
-    for (const key of keys) {
-      const raw = params.get(key);
-      if (raw !== null && raw !== "") {
-        const value = Number(raw);
-        if (Number.isFinite(value)) return value;
-      }
-    }
-    return null;
-  };
-
-  const playerScore = readNumber("playerMatchScore", "playerScore", "score") ?? 50;
-  const nyarScore = readNumber("nyarMatchScore", "nyarScore") ?? 50;
-  const previousWinner = String(params.get("previousWinner") || params.get("winner") || "").toLowerCase();
-
-  const spread = clamp((nyarScore - playerScore) / 100, -1, 1);
-  const nyar = clamp(spread, 0, 1);
-  const player = clamp(-spread, 0, 1);
-
-  const nyarBoost = previousWinner === "nyar" ? 0.14 : 0;
-  const playerBoost = previousWinner === "player" ? 0.08 : 0;
-
-  const darkGrip = clamp(nyar * 0.72 + nyarBoost, 0, 0.82);
-  const lightLift = clamp(player * 0.42 + playerBoost, 0, 0.50);
-
-  const mode =
-    darkGrip > lightLift + 0.04 ? "nyar"
-    : lightLift > darkGrip + 0.04 ? "player"
-    : "neutral";
-
-  const stroke =
-    mode === "nyar"
-      ? `rgba(${Math.round(96 - darkGrip * 26)}, ${Math.round(104 - darkGrip * 28)}, ${Math.round(104 - darkGrip * 28)}, ${0.82 + darkGrip * 0.12})`
-      : mode === "player"
-        ? `rgba(${Math.round(210 + lightLift * 30)}, ${Math.round(220 + lightLift * 24)}, ${Math.round(220 + lightLift * 20)}, ${0.74 + lightLift * 0.12})`
-        : "rgba(226, 232, 230, .38)";
-
-  const width =
-    mode === "nyar"
-      ? `${(0.92 + darkGrip * 0.28).toFixed(2)}px`
-      : mode === "player"
-        ? `${(0.80 + lightLift * 0.14).toFixed(2)}px`
-        : ".76px";
-
-  const opacity =
-    mode === "nyar"
-      ? (0.84 + darkGrip * 0.12).toFixed(2)
-      : mode === "player"
-        ? (0.76 + lightLift * 0.10).toFixed(2)
-        : ".80";
 
   root.dataset.cyclusG06GapDominance = "1";
-  root.dataset.cyclusG06GapDominanceMode = mode;
+  root.dataset.cyclusG06GapDominanceMode = dominance.side;
+  root.dataset.cyclusVisR3LiveAdaptiveGrain = "1";
+  root.dataset.cyclusVisR3LiveAdaptiveGrainSide = dominance.side;
+  root.dataset.cyclusVisR3GreenMeans = dominance.greenMeans;
+  root.dataset.cyclusVisR3BlackMeans = dominance.blackMeans;
 
-  root.style.setProperty("--cyclus-g06-gap-stroke", stroke);
-  root.style.setProperty("--cyclus-g06-gap-width", width);
-  root.style.setProperty("--cyclus-g06-gap-opacity", opacity);
+  // Compatibility with older VIS-R2 diagnostics; VIS-R3 is the active phase.
+  root.dataset.cyclusVisR2FloorDominance = "superseded-by-vis-r3";
+  root.dataset.cyclusVisR2FloorDominanceSide = dominance.side;
+  root.dataset.cyclusVisR2FloorGreenMeans = dominance.greenMeans;
+  root.dataset.cyclusVisR2FloorBlackMeans = dominance.blackMeans;
 
-  root.style.setProperty("--cyclus-g06-natural-canvas-core-lift", "0.068");
-  root.style.setProperty("--cyclus-g06-natural-canvas-fill-lift", "rgba(190, 200, 200, .132)");
-  root.style.setProperty("--cyclus-g06-natural-canvas-tint-lift", "rgba(198, 206, 206, .212)");
-  root.style.setProperty("--cyclus-g06-gap-line-glow-a", "rgba(158, 226, 216, .145)");
-  root.style.setProperty("--cyclus-g06-gap-line-glow-b", "rgba(184, 232, 224, .075)");
-  root.style.setProperty("--cyclus-g06-reference-line-lift", "0.055");
+  root.style.setProperty("--cyclus-g06-gap-stroke", tokens.gapStroke);
+  root.style.setProperty("--cyclus-g06-gap-width", tokens.gapWidth);
+  root.style.setProperty("--cyclus-g06-gap-opacity", tokens.gapOpacity);
+
+  root.style.setProperty("--cyclus-g06-natural-canvas-core-lift", tokens.coreLift);
+  root.style.setProperty("--cyclus-g06-natural-canvas-fill-lift", tokens.fillLift);
+  root.style.setProperty("--cyclus-g06-natural-canvas-tint-lift", tokens.tintLift);
+  root.style.setProperty("--cyclus-g06-gap-line-glow-a", tokens.glowA);
+  root.style.setProperty("--cyclus-g06-gap-line-glow-b", tokens.glowB);
+  root.style.setProperty("--cyclus-g06-reference-line-lift", tokens.referenceLineLift);
+
+  root.style.setProperty("--cyclus-vis-r3-canvas-wash", tokens.canvasWash);
+  root.style.setProperty("--cyclus-vis-r3-canvas-wash-radius", tokens.canvasWashRadius);
+  root.style.setProperty("--cyclus-vis-r3-visual-level", String(metrics.visualLevel));
+}
+
+function refreshCb06VisR3FloorDominanceFromDominance(dominance, {
+  force = false,
+  rerenderFloor = true,
+  reason = "live_match_score_refresh"
+} = {}) {
+  if (typeof window === "undefined" || typeof document === "undefined") return null;
+
+  const tokens = computeCb06VisR3FloorVisualTokens(dominance);
+  const metrics = computeCb06VisR3AdaptiveGrainMetrics(dominance);
+  const signature = `${createCb06VisR3DominanceSignature(dominance)}:shape:${state.activeShapeId}`;
+
+  if (!force && state.floorDominanceSignature === signature) {
+    return writeCb06VisR3LiveAdaptiveGrainReceipt(dominance, tokens, metrics, {
+      signature,
+      refreshReason: reason,
+      refreshSkipped: true,
+      floorRerendered: false,
+      floorRenderer: "signature-guard-no-change",
+      adaptiveGrainRefreshed: false,
+      performanceGuard: "score_signature_unchanged"
+    });
+  }
+
+  state.floorDominanceSignature = signature;
+  applyCb06VisR3DominanceTokensToRoot(dominance, tokens, metrics);
+
+  let floorRerendered = false;
+  if (rerenderFloor) {
+    const floorCanvas = document.getElementById("hexPlayFloorCanvas");
+    if (floorCanvas instanceof HTMLCanvasElement) {
+      state.cellCount = renderHexFloor(floorCanvas);
+      floorRerendered = true;
+    }
+  }
+
+  const grainReceipt = applyCb06G06G3AdaptiveRadialControlGrainSpread({
+    dominance,
+    tokens,
+    metrics,
+    reason
+  });
+
+  return writeCb06VisR3LiveAdaptiveGrainReceipt(dominance, tokens, metrics, {
+    signature,
+    refreshReason: reason,
+    refreshSkipped: false,
+    floorRerendered,
+    floorRenderer: floorRerendered ? "accepted-canvas" : "pending-or-not-mounted",
+    adaptiveGrainRefreshed: Boolean(grainReceipt),
+    adaptiveGrainSelectedCount: grainReceipt?.selectedCount ?? 0,
+    radius: grainReceipt?.radius,
+    targetCount: grainReceipt?.targetCount,
+    selectedCount: grainReceipt?.selectedCount,
+    adaptiveGrainRadius: grainReceipt?.radius,
+    adaptiveGrainTargetCount: grainReceipt?.targetCount,
+    performanceGuard: "score_signature_changed"
+  });
+}
+
+function refreshCb06VisR3FloorDominanceFromLiveMatchScore({
+  force = false,
+  rerenderFloor = true,
+  reason = "live_match_score_refresh"
+} = {}) {
+  const displayScores = getDisplayMatchScores();
+  const dominance = readCb06VisR3FloorDominanceFromScores(
+    displayScores.player,
+    displayScores.nyar,
+    "liveMatchScore"
+  );
+  return refreshCb06VisR3FloorDominanceFromDominance(dominance, { force, rerenderFloor, reason });
+}
+
+function applyCb06G06GGapDominanceFromCarriedParams({
+  rerenderFloor = true,
+  force = true,
+  reason = "initial_url_or_params"
+} = {}) {
+  if (typeof window === "undefined" || typeof document === "undefined") return null;
+  const params = new URLSearchParams(window.location.search);
+  const dominance = readCb06VisR3FloorDominanceFromParams(params);
+  return refreshCb06VisR3FloorDominanceFromDominance(dominance, { force, rerenderFloor, reason });
+}
+
+function refreshCb06VisR2FloorDominanceFromCurrentUrl() {
+  return applyCb06G06GGapDominanceFromCarriedParams({
+    rerenderFloor: true,
+    force: true,
+    reason: "legacy_url_refresh_alias"
+  });
 }
 
 if (typeof window !== "undefined" && typeof document !== "undefined") {
+  const runInitialVisR3Dominance = () => applyCb06G06GGapDominanceFromCarriedParams({
+    rerenderFloor: true,
+    force: true,
+    reason: "initial_url_or_params"
+  });
+
   if (document.readyState === "loading") {
-    document.addEventListener("DOMContentLoaded", applyCb06G06GGapDominanceFromCarriedParams, { once: true });
+    document.addEventListener("DOMContentLoaded", runInitialVisR3Dominance, { once: true });
   } else {
-    applyCb06G06GGapDominanceFromCarriedParams();
+    runInitialVisR3Dominance();
   }
 }
 
 /* CB-06-G-06G3 - Adaptive radial control grain spread.
    Visual-only. Reads carried match score params and paints capped scattered grains
    from the play center outward. No score, turn, unlock, storage, network, or AI law changes. */
-function applyCb06G06G3AdaptiveRadialControlGrainSpread() {
+function applyCb06G06G3AdaptiveRadialControlGrainSpread({ dominance = null, tokens = null, metrics = null, reason = 'adaptive_grain_refresh' } = {}) {
   if (typeof window === "undefined" || typeof document === "undefined") return;
 
   const root = document.documentElement;
@@ -1922,27 +2755,21 @@ function applyCb06G06G3AdaptiveRadialControlGrainSpread() {
     return x - Math.floor(x);
   };
 
-  const readNumber = (params, ...keys) => {
-    for (const key of keys) {
-      const raw = params.get(key);
-      if (raw !== null && raw !== "") {
-        const value = Number(raw);
-        if (Number.isFinite(value)) return value;
-      }
-    }
-    return null;
-  };
-
   const params = new URLSearchParams(window.location.search);
-  const playerScore = readNumber(params, "playerMatchScore", "playerScore", "score") ?? 50;
-  const nyarScore = readNumber(params, "nyarMatchScore", "nyarScore") ?? 50;
+  const displayScores = getDisplayMatchScores();
+  const resolvedDominance = dominance || readCb06VisR3FloorDominanceFromScores(
+    displayScores.player,
+    displayScores.nyar,
+    'liveMatchScore'
+  );
+  const resolvedTokens = tokens || computeCb06VisR3FloorVisualTokens(resolvedDominance);
+  const resolvedMetrics = metrics || computeCb06VisR3AdaptiveGrainMetrics(resolvedDominance);
+  const playerScore = resolvedDominance.playerScore;
+  const nyarScore = resolvedDominance.nyarScore;
   const previousWinner = String(params.get("previousWinner") || params.get("winner") || "").toLowerCase();
 
-  const scoreGap = Math.abs(playerScore - nyarScore);
-  const side =
-    scoreGap < 3 ? "neutral"
-    : playerScore > nyarScore ? "player"
-    : "nyar";
+  const scoreGap = resolvedDominance.scoreGap;
+  const side = resolvedDominance.side;
 
   let layer = document.getElementById(layerId);
   if (!layer) {
@@ -2003,10 +2830,40 @@ function applyCb06G06G3AdaptiveRadialControlGrainSpread() {
   root.dataset.cyclusG06AdaptiveGrainSide = side;
 
   if (side === "neutral") {
-    return;
+    window.CYCLUS_G06_ADAPTIVE_GRAIN_SPREAD_RECEIPT = Object.freeze({
+      phaseId: CYCLUS_VIS_R3_LIVE_ADAPTIVE_GRAIN_PHASE_ID,
+      side,
+      playerScore,
+      nyarScore,
+      scoreGap,
+      visualLevel: resolvedMetrics.visualLevel,
+      selectedCount: 0,
+      targetCount: 0,
+      source: resolvedDominance.source,
+      reason,
+      neutralRetreat: true,
+      timestamp: new Date().toISOString()
+    });
+    return window.CYCLUS_G06_ADAPTIVE_GRAIN_SPREAD_RECEIPT;
   }
 
-  const cells = [...document.querySelectorAll(".cyclus-hex-play-cell")];
+  const floorGeometry = window.__CYCLUS_ACCEPTED_FLOOR_GEOMETRY__;
+  const virtualCells = Array.isArray(floorGeometry?.virtualHexCells) ? floorGeometry.virtualHexCells : [];
+  const domCells = [...document.querySelectorAll(".cyclus-hex-play-cell")];
+  const cells = virtualCells.length
+    ? virtualCells.map((cell) => ({
+        index: cell.index,
+        rect: {
+          left: cell.left,
+          top: cell.top,
+          right: cell.right,
+          bottom: cell.bottom,
+          width: cell.width,
+          height: cell.height
+        }
+      }))
+    : domCells.map((cell, index) => ({ index, rect: cell.getBoundingClientRect() }));
+
   const stage =
     document.querySelector(".cyclus-hex-play-shape-stage") ||
     document.querySelector(".shape-surface") ||
@@ -2014,18 +2871,25 @@ function applyCb06G06G3AdaptiveRadialControlGrainSpread() {
 
   if (!cells.length || !stage) return;
 
-  const leaderScore = Math.max(playerScore, nyarScore);
+  window.CYCLUS_G06_ADAPTIVE_GRAIN_GEOMETRY_RECEIPT = {
+    phaseId: "CB-06-PERF-01-accepted-floor-canvas-runtime",
+    source: virtualCells.length ? "virtual-accepted-floor-geometry" : "dom-hex-cells",
+    virtualCellCount: virtualCells.length,
+    domHexCellCount: domCells.length,
+    timestamp: new Date().toISOString()
+  };
+
   const previousBoost =
     side === "player" && previousWinner === "player" ? 0.035 :
     side === "nyar" && previousWinner === "nyar" ? 0.035 :
     0;
 
-  const gapLevel = clamp(scoreGap / 100, 0, 1);
-  const leaderLevel = clamp((leaderScore - 50) / 50, 0, 1);
+  const gapLevel = resolvedMetrics.gapLevel;
+  const leaderLevel = resolvedMetrics.leaderLevel;
 
-  // Capped visual level. The final cap is the accepted reference screenshot,
-  // not full-field coverage.
-  const visualLevel = clamp(gapLevel * 0.52 + leaderLevel * 0.44 + previousBoost, 0, 1);
+  // Capped visual level. Reuses the accepted G06G3 center-out behavior;
+  // VIS-R3 only feeds it live match scores and stronger light tokens.
+  const visualLevel = clamp(resolvedMetrics.visualLevel + previousBoost, 0, 1);
 
   const stageRect = stage.getBoundingClientRect();
   const centerX = stageRect.left + stageRect.width / 2;
@@ -2033,11 +2897,11 @@ function applyCb06G06G3AdaptiveRadialControlGrainSpread() {
 
   const radius =
     Math.max(stageRect.width, stageRect.height) *
-    (0.46 + visualLevel * 1.18);
+    resolvedMetrics.radiusFactor;
 
   const pool = cells
     .map((cell, index) => {
-      const rect = cell.getBoundingClientRect();
+      const rect = cell.rect;
       if (!rect.width || !rect.height) return null;
 
       const x = rect.left + rect.width / 2;
@@ -2074,16 +2938,12 @@ function applyCb06G06G3AdaptiveRadialControlGrainSpread() {
   if (!pool.length) return;
 
   // The cap is intentionally moderate: the accepted final reference, not full cover.
-  const coverageFraction = clamp(
-    0.015 + visualLevel * 0.265 + leaderLevel * 0.075,
-    0.025,
-    0.345
-  );
+  const coverageFraction = resolvedMetrics.coverageFraction;
 
   const targetCount = Math.max(3, Math.round(pool.length * coverageFraction));
 
   // Wide spacing early, smaller spacing near the visual cap.
-  const minSpacing = Math.max(6, 25 - visualLevel * 13 - leaderLevel * 4);
+  const minSpacing = resolvedMetrics.minSpacing;
 
   const selected = [];
   for (const item of pool) {
@@ -2119,48 +2979,77 @@ function applyCb06G06G3AdaptiveRadialControlGrainSpread() {
     grain.style.setProperty("--cyclus-g06-grain-scale", `${0.98 + hash01(item.index + 503) * 0.04}`);
 
     if (side === "player") {
-      grain.style.setProperty("--cyclus-g06-grain-fill", "rgba(76, 175, 80, .84)");
-      grain.style.setProperty("--cyclus-g06-grain-edge", "rgba(212, 248, 212, .60)");
-      grain.style.setProperty("--cyclus-g06-grain-core", "rgba(144, 230, 152, .24)");
-      grain.style.setProperty("--cyclus-g06-grain-glow", "rgba(186, 242, 190, .09)");
-      grain.style.setProperty("--cyclus-g06-grain-blend", "screen");
+      grain.style.setProperty("--cyclus-g06-grain-fill", resolvedTokens.grainFill);
+      grain.style.setProperty("--cyclus-g06-grain-edge", resolvedTokens.grainEdge);
+      grain.style.setProperty("--cyclus-g06-grain-core", resolvedTokens.grainCore);
+      grain.style.setProperty("--cyclus-g06-grain-glow", resolvedTokens.grainGlow);
+      grain.style.setProperty("--cyclus-g06-grain-blend", resolvedTokens.grainBlend);
       grain.style.setProperty(
         "--cyclus-g06-grain-opacity",
-        String(0.10 + visualLevel * 0.22 + leaderLevel * 0.06 + strength * 0.08)
+        String(0.070 + visualLevel * 0.180 + leaderLevel * 0.040 + strength * 0.060)
       );
     } else {
-      grain.style.setProperty("--cyclus-g06-grain-fill", "rgba(5, 7, 8, .94)");
-      grain.style.setProperty("--cyclus-g06-grain-edge", "rgba(122, 130, 132, .46)");
-      grain.style.setProperty("--cyclus-g06-grain-core", "rgba(28, 34, 36, .26)");
-      grain.style.setProperty("--cyclus-g06-grain-glow", "rgba(70, 78, 80, .09)");
-      grain.style.setProperty("--cyclus-g06-grain-blend", "multiply");
+      grain.style.setProperty("--cyclus-g06-grain-fill", resolvedTokens.grainFill);
+      grain.style.setProperty("--cyclus-g06-grain-edge", resolvedTokens.grainEdge);
+      grain.style.setProperty("--cyclus-g06-grain-core", resolvedTokens.grainCore);
+      grain.style.setProperty("--cyclus-g06-grain-glow", resolvedTokens.grainGlow);
+      grain.style.setProperty("--cyclus-g06-grain-blend", resolvedTokens.grainBlend);
       grain.style.setProperty(
         "--cyclus-g06-grain-opacity",
-        String(0.12 + visualLevel * 0.24 + leaderLevel * 0.08 + strength * 0.08)
+        String(clamp(0.140 + visualLevel * 0.680 + gapLevel * 0.100 + strength * 0.100, 0.16, 0.72))
       );
     }
 
     layer.appendChild(grain);
   });
+
+  window.CYCLUS_G06_ADAPTIVE_GRAIN_SPREAD_RECEIPT = Object.freeze({
+    phaseId: CYCLUS_VIS_R3_LIVE_ADAPTIVE_GRAIN_PHASE_ID,
+    side,
+    playerScore,
+    nyarScore,
+    scoreGap,
+    source: resolvedDominance.source,
+    reason,
+    gapLevel,
+    leaderLevel,
+    visualLevel,
+    dominanceLevel: resolvedMetrics.dominanceLevel,
+    radius,
+    coverageFraction,
+    targetCount,
+    selectedCount: selected.length,
+    minSpacing,
+    virtualCellCount: virtualCells.length,
+    domHexCellCount: domCells.length,
+    centerOutMosaic: true,
+    timestamp: new Date().toISOString()
+  });
+
+  return window.CYCLUS_G06_ADAPTIVE_GRAIN_SPREAD_RECEIPT;
 }
 
 function scheduleCb06G06G3AdaptiveRadialControlGrainSpread() {
   if (typeof window === "undefined" || typeof document === "undefined") return;
 
-  const run = () => {
+  const run = (reason = 'scheduled_adaptive_grain_refresh') => {
     window.requestAnimationFrame(() => {
-      applyCb06G06G3AdaptiveRadialControlGrainSpread();
+      refreshCb06VisR3FloorDominanceFromLiveMatchScore({
+        force: true,
+        rerenderFloor: true,
+        reason
+      });
     });
   };
 
   if (document.readyState === "loading") {
-    document.addEventListener("DOMContentLoaded", run, { once: true });
+    document.addEventListener("DOMContentLoaded", () => run('dom_content_loaded_adaptive_grain_refresh'), { once: true });
   } else {
-    run();
+    run('immediate_adaptive_grain_refresh');
   }
 
-  window.addEventListener("pageshow", run);
-  window.addEventListener("resize", run);
+  window.addEventListener("pageshow", () => run('pageshow_adaptive_grain_refresh'));
+  window.addEventListener("resize", () => run('resize_adaptive_grain_refresh'));
   window.CYCLUS_G06_REFRESH_ADAPTIVE_GRAIN_SPREAD = run;
 }
 

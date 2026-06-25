@@ -1,4 +1,3 @@
-import { mountCyclusSharedFullPlayCanvasBackground } from './cyclus-shared-full-play-canvas-background.mjs';
 import {
   CYCLUS_INTRO_LANGUAGES,
   getIntroCopy,
@@ -193,7 +192,6 @@ function createConceptCard() {
 }
 
 function render() {
-  mountCyclusSharedFullPlayCanvasBackground();
   const app = document.getElementById('cyclusCleanStartApp');
   if (!app) throw new Error('Missing #cyclusCleanStartApp');
 
@@ -244,7 +242,9 @@ function render() {
     localOnly: true,
     sharedEntryExitCard: true,
     sharedCyclusWordmark: true,
-    playCanvasBackgroundShell: true
+    staticWatercolorShell: true,
+    usesIframeBackground: false,
+    playCanvasBackgroundShell: false
   });
 
   return window.CYCLUS_CLEAN_START_PAGE_RECEIPT;

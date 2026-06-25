@@ -1042,3 +1042,24 @@ body {
   }
 }
 /* END CB-06-H-04B single match report flow compact viewport fit */
+
+/* CB-06-SHELL-03 watercolor-only hardcut shell: results page only.
+   Replaces the old shared iframe background on this shell page without touching play canvas assets. */
+html,
+body {
+  background:
+    linear-gradient(180deg, rgba(237, 255, 249, 0.24), rgba(204, 237, 247, 0.18)),
+    url("../../public/assets/backgrounds/cyclus-watercolor-shell.webp") center center / cover no-repeat,
+    #d8f4f3;
+}
+
+.cyclus-shape-results-hub::before {
+  background:
+    linear-gradient(120deg, rgba(255,255,255,.18), transparent 30%, rgba(255,255,255,.10) 68%, transparent),
+    radial-gradient(circle at 50% 45%, rgba(255,255,255,.18), transparent 38%);
+}
+
+.cyclus-results-title-block h1,
+.cyclus-shape-strip h2 {
+  text-shadow: 0 2px 18px rgba(0, 0, 0, 0.28);
+}

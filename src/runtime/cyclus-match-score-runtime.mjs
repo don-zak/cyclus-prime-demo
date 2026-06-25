@@ -1,4 +1,4 @@
-﻿export const CYCLUS_MATCH_SCORE_RUNTIME_PHASE_ID =
+export const CYCLUS_MATCH_SCORE_RUNTIME_PHASE_ID =
   "CB_06_F_05A_PERSISTENT_MATCH_SCORE_RUNTIME";
 
 export const DEFAULT_MATCH_SCORE = 50;
@@ -115,9 +115,31 @@ export function createNewMatchScore({
   });
 }
 
+function normalizeCarriedMatchScores({ playerValue, nyarValue } = {}) {
+  const player = clampMatchScore(playerValue ?? DEFAULT_MATCH_SCORE);
+  const nyar = clampMatchScore(nyarValue ?? DEFAULT_MATCH_SCORE);
+
+  // CB-06-SCORE-01 guard: 000/000 is not a valid persistent match state.
+  // It can appear when shell/results pages are opened without round-result params
+  // or when stale layer-score params leak into match-score handoff URLs.
+  if (player <= MIN_MATCH_SCORE && nyar <= MIN_MATCH_SCORE) {
+    return Object.freeze({
+      playerMatchScore: DEFAULT_MATCH_SCORE,
+      nyarMatchScore: DEFAULT_MATCH_SCORE,
+      zeroZeroRecovered: true,
+    });
+  }
+
+  return Object.freeze({
+    playerMatchScore: player,
+    nyarMatchScore: nyar,
+    zeroZeroRecovered: false,
+  });
+}
+
 export function createMatchScoreFromParams(parameters = {}) {
   const fromResultsHub = parseBooleanFlag(
-    readParam(parameters, ["fromResultsHub", "from_results_hub"]),
+    readParam(parameters, ["fromResultsHub", "from_results_hub", "fromResultsOverlay"]),
   );
 
   if (!fromResultsHub) {
@@ -126,13 +148,18 @@ export function createMatchScoreFromParams(parameters = {}) {
     });
   }
 
+  const carried = normalizeCarriedMatchScores({
+    playerValue:
+      readParam(parameters, ["playerMatchScore", "player_match_score", "playerScore", "score"]) ??
+      DEFAULT_MATCH_SCORE,
+    nyarValue:
+      readParam(parameters, ["nyarMatchScore", "nyar_match_score", "nyarScore"]) ??
+      DEFAULT_MATCH_SCORE,
+  });
+
   return createNewMatchScore({
-    playerMatchScore:
-      readParam(parameters, ["playerMatchScore", "player_match_score"]) ??
-      DEFAULT_MATCH_SCORE,
-    nyarMatchScore:
-      readParam(parameters, ["nyarMatchScore", "nyar_match_score"]) ??
-      DEFAULT_MATCH_SCORE,
+    playerMatchScore: carried.playerMatchScore,
+    nyarMatchScore: carried.nyarMatchScore,
     round: readParam(parameters, "round") ?? 1,
   });
 }
